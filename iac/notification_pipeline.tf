@@ -156,15 +156,15 @@ resource "aws_iam_role_policy" "notifications_access" {
 }
 
 resource "aws_lambda_function" "notificaciones" {
-  function_name                  = "${var.project_name}-${local.env}-notificaciones"
-  role                           = aws_iam_role.notifications.arn
-  handler                        = "com.cinemahub.cinemahub.lambda.notification.NotificarReservaHandler::handleRequest"
-  runtime                        = "java21"
-  filename                       = local.java_lambda_package_path
-  source_code_hash               = local.java_lambda_package_hash
-  memory_size                    = 512
-  timeout                        = 30
-  kms_key_arn                    = aws_kms_key.logs_cmk.arn
+  function_name    = "${var.project_name}-${local.env}-notificaciones"
+  role             = aws_iam_role.notifications.arn
+  handler          = "com.cinemahub.cinemahub.lambda.notification.NotificarReservaHandler::handleRequest"
+  runtime          = "java21"
+  filename         = local.java_lambda_package_path
+  source_code_hash = local.java_lambda_package_hash
+  memory_size      = 512
+  timeout          = 30
+  kms_key_arn      = aws_kms_key.logs_cmk.arn
 
   environment {
     variables = {
