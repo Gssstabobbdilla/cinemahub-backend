@@ -1,0 +1,243 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TerraformFrontendBucketManagement",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutBucketOwnershipControls",
+        "s3:PutBucketVersioning",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutBucketTagging"
+      ],
+      "Resource": [
+        "arn:aws:s3:::cinemahub-dev-frontend-829999272931",
+        "arn:aws:s3:::cinemahub-dev-frontend-829999272931/*"
+      ]
+    },
+    {
+      "Sid": "TerraformCloudFrontCreateAndManage",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:UpdateOriginAccessControl",
+        "cloudfront:CreateFunction",
+        "cloudfront:UpdateFunction",
+        "cloudfront:PublishFunction",
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "TerraformWafCreateAndManage",
+      "Effect": "Allow",
+      "Action": [
+        "wafv2:CreateWebACL",
+        "wafv2:UpdateWebACL",
+        "wafv2:TagResource",
+        "wafv2:UntagResource",
+        "wafv2:ListAvailableManagedRuleGroups"
+      ],
+      "Resource": "arn:aws:wafv2:us-east-1:829999272931:global/webacl/cinemahub-dev-*/*"
+    },
+    {
+      "Sid": "TerraformKmsCreateKey",
+      "Effect": "Allow",
+      "Action": "kms:CreateKey",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "kms:CallerAccount": "829999272931",
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformKmsKeyManagement",
+      "Effect": "Allow",
+      "Action": [
+        "kms:DescribeKey",
+        "kms:GetKeyPolicy",
+        "kms:PutKeyPolicy",
+        "kms:EnableKeyRotation",
+        "kms:GetKeyRotationStatus",
+        "kms:ListResourceTags",
+        "kms:TagResource",
+        "kms:UntagResource",
+        "kms:CreateGrant",
+        "kms:ListGrants",
+        "kms:RevokeGrant"
+      ],
+      "Resource": "arn:aws:kms:us-east-2:829999272931:key/*"
+    },
+    {
+      "Sid": "TerraformKmsAliasCreateUpdate",
+      "Effect": "Allow",
+      "Action": [
+        "kms:CreateAlias",
+        "kms:UpdateAlias"
+      ],
+      "Resource": [
+        "arn:aws:kms:us-east-2:829999272931:alias/cinemahub-dev-*",
+        "arn:aws:kms:us-east-2:829999272931:key/*"
+      ]
+    },
+    {
+      "Sid": "TerraformKmsListAliases",
+      "Effect": "Allow",
+      "Action": "kms:ListAliases",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformVpcEndpointsAndFlowLogs",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateVpcEndpoint",
+        "ec2:ModifyVpcEndpoint",
+        "ec2:DeleteVpcEndpoints",
+        "ec2:CreateFlowLogs",
+        "ec2:DeleteFlowLogs"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformRdsParameterGroups",
+      "Effect": "Allow",
+      "Action": [
+        "rds:CreateDBParameterGroup",
+        "rds:ModifyDBParameterGroup"
+      ],
+      "Resource": "arn:aws:rds:us-east-2:829999272931:pg:cinemahub-dev-*"
+    },
+    {
+      "Sid": "TerraformProjectExecutionRoleManagement",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:ListRoleTags",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::829999272931:role/cinemahub-dev-lambda-execution-role",
+        "arn:aws:iam::829999272931:role/cinemahub-dev-vpc-flow-logs-role",
+        "arn:aws:iam::829999272931:role/cinemahub-dev-rds-monitoring-role",
+        "arn:aws:iam::829999272931:role/cinemahub-dev-notifications-lambda-role"
+      ]
+    },
+    {
+      "Sid": "TerraformRdsMonitoringManagedPolicyAttachment",
+      "Effect": "Allow",
+      "Action": [
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:ListAttachedRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::829999272931:role/cinemahub-dev-rds-monitoring-role",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformPassMonitoringAndFlowLogsRoles",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::829999272931:role/cinemahub-dev-vpc-flow-logs-role",
+        "arn:aws:iam::829999272931:role/cinemahub-dev-rds-monitoring-role"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": [
+            "vpc-flow-logs.amazonaws.com",
+            "monitoring.rds.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "TerraformLambdaSigningConfig",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateCodeSigningConfig",
+        "lambda:UpdateCodeSigningConfig",
+        "lambda:GetCodeSigningConfig",
+        "lambda:ListCodeSigningConfigs",
+        "lambda:ListTags",
+        "lambda:TagResource",
+        "lambda:UntagResource"
+      ],
+      "Resource": "arn:aws:lambda:us-east-2:829999272931:code-signing-config:*"
+    },
+    {
+      "Sid": "TerraformPassNotificationsLambdaRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::829999272931:role/cinemahub-dev-notifications-lambda-role",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformSignerProfile",
+      "Effect": "Allow",
+      "Action": [
+        "signer:PutSigningProfile",
+        "signer:GetSigningProfile",
+        "signer:ListSigningProfiles",
+        "signer:TagResource",
+        "signer:UntagResource"
+      ],
+      "Resource": "arn:aws:signer:us-east-2:829999272931:/signing-profiles/terraform_*"
+    },
+    {
+      "Sid": "TerraformApiGatewayLogDelivery",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogDelivery",
+        "logs:GetLogDelivery",
+        "logs:UpdateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:PutResourcePolicy",
+        "logs:DescribeResourcePolicies",
+        "logs:DeleteResourcePolicy"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    }
+  ]
+}

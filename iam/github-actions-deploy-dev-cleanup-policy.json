@@ -1,0 +1,253 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TerraformS3FrontendCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteBucket",
+        "s3:DeleteBucketPolicy",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutBucketOwnershipControls",
+        "s3:PutBucketVersioning",
+        "s3:PutEncryptionConfiguration",
+        "s3:ListBucket",
+        "s3:ListBucketVersions"
+      ],
+      "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
+    },
+    {
+      "Sid": "TerraformS3FrontendObjectsCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion"
+      ],
+      "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931/*"
+    },
+    {
+      "Sid": "TerraformIamProjectRoleCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:DeleteRole",
+        "iam:ListInstanceProfilesForRole"
+      ],
+      "Resource": "arn:aws:iam::829999272931:role/cinemahub-dev-*"
+    },
+    {
+      "Sid": "TerraformEc2NetworkCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DeleteVpcEndpoints",
+        "ec2:DeleteNatGateway",
+        "ec2:DeleteFlowLogs"
+      ],
+      "Resource": [
+        "arn:aws:ec2:us-east-2:829999272931:vpc-endpoint/*",
+        "arn:aws:ec2:us-east-2:829999272931:natgateway/*",
+        "arn:aws:ec2:us-east-2:829999272931:vpc-flow-log/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformEc2DisassociateAddress",
+      "Effect": "Allow",
+      "Action": "ec2:DisassociateAddress",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformEc2ReleaseAddress",
+      "Effect": "Allow",
+      "Action": "ec2:ReleaseAddress",
+      "Resource": "arn:aws:ec2:us-east-2:829999272931:elastic-ip/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformElastiCacheCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "elasticache:DeleteReplicationGroup",
+        "elasticache:DeleteCacheSubnetGroup"
+      ],
+      "Resource": [
+        "arn:aws:elasticache:us-east-2:829999272931:replicationgroup:cinemahub-dev-*",
+        "arn:aws:elasticache:us-east-2:829999272931:subnetgroup:cinemahub-dev-*"
+      ]
+    },
+    {
+      "Sid": "TerraformBackupSelectionCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "backup:DeleteBackupSelection",
+        "backup:DeleteBackupPlan"
+      ],
+      "Resource": "arn:aws:backup:us-east-2:829999272931:backup-plan:*"
+    },
+    {
+      "Sid": "TerraformRdsProxyTargetCleanup",
+      "Effect": "Allow",
+      "Action": "rds:DeregisterDBProxyTargets",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformKmsAliasCleanup",
+      "Effect": "Allow",
+      "Action": "kms:DeleteAlias",
+      "Resource": [
+        "arn:aws:kms:us-east-2:829999272931:alias/cinemahub-dev-*",
+        "arn:aws:kms:us-east-2:829999272931:key/044945f0-71e3-472b-8f1c-4913ab1bb937"
+      ]
+    },
+    {
+      "Sid": "TerraformKmsKeyCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "kms:ScheduleKeyDeletion",
+        "kms:CancelKeyDeletion"
+      ],
+      "Resource": "arn:aws:kms:us-east-2:829999272931:key/*"
+    },
+    {
+      "Sid": "TerraformLambdaCodeSigningCleanup",
+      "Effect": "Allow",
+      "Action": "lambda:DeleteCodeSigningConfig",
+      "Resource": "arn:aws:lambda:us-east-2:829999272931:code-signing-config:*"
+    },
+    {
+      "Sid": "TerraformVpcFlowLogGroupCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DeleteLogGroup"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:829999272931:log-group:/aws/vpc/cinemahub-dev-flow-logs",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformApiAccessLogGroupCleanup",
+      "Effect": "Allow",
+      "Action": "logs:DeleteLogGroup",
+      "Resource": [
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/apigateway/cinemahub-dev-http-api-access",
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/apigateway/cinemahub-dev-http-api-access:*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformLogsListLogDeliveries",
+      "Effect": "Allow",
+      "Action": "logs:ListLogDeliveries",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformLambdaLogGroupCleanup",
+      "Effect": "Allow",
+      "Action": "logs:DeleteLogGroup",
+      "Resource": [
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/lambda/cinemahub-dev-*",
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/lambda/cinemahub-dev-*:*"
+      ]
+    },
+    {
+      "Sid": "TerraformLogsDeleteLogDelivery",
+      "Effect": "Allow",
+      "Action": "logs:DeleteLogDelivery",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformRdsParameterGroupCleanup",
+      "Effect": "Allow",
+      "Action": "rds:DeleteDBParameterGroup",
+      "Resource": "arn:aws:rds:us-east-2:829999272931:pg:cinemahub-dev-*"
+    },
+    {
+      "Sid": "TerraformRdsProxyCleanup",
+      "Effect": "Allow",
+      "Action": "rds:DeleteDBProxy",
+      "Resource": "arn:aws:rds:us-east-2:829999272931:db-proxy:prx-0150b9dead7fba7e9"
+    },
+    {
+      "Sid": "TerraformSignerProfileCleanup",
+      "Effect": "Allow",
+      "Action": "signer:CancelSigningProfile",
+      "Resource": "arn:aws:signer:us-east-2:829999272931:/signing-profiles/terraform_*"
+    },
+    {
+      "Sid": "TerraformSqsQueueCleanup",
+      "Effect": "Allow",
+      "Action": "sqs:DeleteQueue",
+      "Resource": "arn:aws:sqs:us-east-2:829999272931:cinemahub-dev-*"
+    },
+    {
+      "Sid": "TerraformCloudFrontCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:DeleteOriginAccessControl",
+        "cloudfront:DescribeFunction",
+        "cloudfront:GetFunction",
+        "cloudfront:DeleteFunction",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:cloudfront::829999272931:distribution/*",
+        "arn:aws:cloudfront::829999272931:origin-access-control/*",
+        "arn:aws:cloudfront::829999272931:function/cinemahub-dev-*"
+      ]
+    },
+    {
+      "Sid": "TerraformWafCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "wafv2:GetWebACL",
+        "wafv2:DeleteWebACL",
+        "wafv2:ListTagsForResource",
+        "wafv2:UntagResource"
+      ],
+      "Resource": "arn:aws:wafv2:us-east-1:829999272931:global/webacl/cinemahub-dev-*/*"
+    }
+  ]
+}

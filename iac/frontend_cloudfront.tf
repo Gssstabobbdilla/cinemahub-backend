@@ -24,6 +24,26 @@ resource "aws_cloudfront_function" "api_prefix_rewrite" {
   JS
 }
 
+resource "aws_cloudfront_function" "frontend_spa_router" {
+  name    = "${var.project_name}-${local.env}-frontend-spa-router"
+  runtime = "cloudfront-js-2.0"
+  comment = "Entrega index.html para rutas del frontend sin convertir errores de API en HTML"
+  publish = true
+  code    = <<-JS
+    function handler(event) {
+      var request = event.request;
+      var uri = request.uri;
+      var lastSegment = uri.substring(uri.lastIndexOf("/") + 1);
+
+      if (lastSegment.indexOf(".") === -1) {
+        request.uri = "/index.html";
+      }
+
+      return request;
+    }
+  JS
+}
+
 resource "aws_cloudfront_distribution" "frontend" {
   enabled             = true
   is_ipv6_enabled     = true
@@ -74,20 +94,11 @@ resource "aws_cloudfront_distribution" "frontend" {
     cached_methods         = ["GET", "HEAD", "OPTIONS"]
     compress               = true
     cache_policy_id        = "658327ea-f89d-4fab-a63d-7e88639e58f6"
-  }
 
-  custom_error_response {
-    error_code            = 403
-    response_code         = 200
-    response_page_path    = "/index.html"
-    error_caching_min_ttl = 0
-  }
-
-  custom_error_response {
-    error_code            = 404
-    response_code         = 200
-    response_page_path    = "/index.html"
-    error_caching_min_ttl = 0
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.frontend_spa_router.arn
+    }
   }
 
   restrictions {

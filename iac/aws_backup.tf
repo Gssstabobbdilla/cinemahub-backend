@@ -1,4 +1,12 @@
 resource "aws_backup_vault" "cinemahub" {
+  name = "${var.project_name}-${local.env}-backup-vault-active"
+
+  tags = local.common_tags
+}
+
+# Remanente vacío de un despliegue anterior. Su clave KMS fue eliminada y la bóveda
+# no tiene recovery points; se conserva en el estado para que el destroy futuro la limpie.
+resource "aws_backup_vault" "legacy_empty" {
   name = "${var.project_name}-${local.env}-backup-vault"
 
   tags = local.common_tags
