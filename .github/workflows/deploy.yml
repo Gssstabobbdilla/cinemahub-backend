@@ -48,7 +48,7 @@ jobs:
         working-directory: ./backend
         run: |
           for attempt in 1 2 3; do
-            if bash ./mvnw -B -Paws-lambda -DskipTests package; then
+            if bash ./mvnw -B -Paws-lambda -DskipTests clean package; then
               exit 0
             fi
             echo "Maven build failed on attempt ${attempt}/3; retrying in 10 seconds..."
