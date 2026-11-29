@@ -147,15 +147,26 @@
       "Effect": "Allow",
       "Action": [
         "cognito-idp:GetUserPoolMfaConfig",
-        "s3:GetBucketAcl",
-        "s3:GetBucketCors",
         "lambda:ListTags"
       ],
       "Resource": [
         "arn:aws:cognito-idp:us-east-2:829999272931:userpool/us-east-2_*",
-        "arn:aws:s3:::cinemahub-dev-frontend-829999272931",
         "arn:aws:lambda:us-east-2:829999272931:event-source-mapping:*"
       ]
+    },
+    {
+      "Sid": "TerraformFrontendBucketStateRead",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketAcl",
+        "s3:GetBucketCors",
+        "s3:GetBucketWebsite",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:GetBucketObjectLockConfiguration"
+      ],
+      "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
     },
     {
       "Sid": "TerraformCloudWatchAlarms",

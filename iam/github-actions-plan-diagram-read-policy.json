@@ -79,8 +79,13 @@
       "Sid": "TerraformFrontendBucketStateRead",
       "Effect": "Allow",
       "Action": [
+        "s3:ListBucket",
         "s3:GetBucketAcl",
-        "s3:GetBucketCors"
+        "s3:GetBucketCors",
+        "s3:GetBucketWebsite",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:GetBucketObjectLockConfiguration"
       ],
       "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
     },
