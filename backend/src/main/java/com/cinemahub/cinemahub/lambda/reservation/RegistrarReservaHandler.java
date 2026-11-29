@@ -3,8 +3,11 @@ package com.cinemahub.cinemahub.lambda.reservation;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.cinemahub.cinemahub.lambda.shared.DatabaseConnection;
+import com.cinemahub.cinemahub.lambda.shared.CognitoClaims;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -23,6 +26,7 @@ import java.util.Set;
 
 public class RegistrarReservaHandler implements RequestHandler<Map<String,Object>,Map<String,Object>> {
   private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+  private static final SqsClient SQS = SqsClient.create();
 
   @Override public Map<String,Object> handleRequest(Map<String,Object> event, Context context) {
     String email = authenticatedEmail(event);
@@ -44,6 +48,7 @@ public class RegistrarReservaHandler implements RequestHandler<Map<String,Object
       try {
         Map<String,Object> reservation = createReservation(connection, email, request);
         connection.commit();
+        enqueueReservationNotice(reservation, email, context);
         return response(201, JSON.writeValueAsString(reservation));
       } catch (ApiException e) {
         rollback(connection);
@@ -61,6 +66,33 @@ public class RegistrarReservaHandler implements RequestHandler<Map<String,Object
     } catch (Exception e) {
       context.getLogger().log("Error registrando reserva: " + e.getClass().getSimpleName());
       return error(500, "Internal Server Error", "No se pudo registrar la reserva");
+    }
+  }
+
+  private void enqueueReservationNotice(Map<String,Object> reservation, String email, Context context) {
+    if (!Boolean.parseBoolean(System.getenv("NOTIFICATIONS_ENABLED"))) {
+      return;
+    }
+    String queueUrl = System.getenv("NOTIFICATION_QUEUE_URL");
+    if (queueUrl == null || queueUrl.isBlank()) {
+      context.getLogger().log("NOTIFICATION_ENQUEUE_FAILED: NOTIFICATION_QUEUE_URL no configurada");
+      return;
+    }
+    try {
+      Map<String,Object> message = Map.of(
+          "eventType", "RESERVATION_CREATED",
+          "recipient", email,
+          "reservationId", reservation.get("id"),
+          "status", reservation.get("status"),
+          "expiresAt", reservation.get("expiresAt"));
+      SQS.sendMessage(SendMessageRequest.builder()
+          .queueUrl(queueUrl)
+          .messageBody(JSON.writeValueAsString(message))
+          .build());
+    } catch (Exception e) {
+      // The reservation is already committed: a failed email enqueue must not make the
+      // API report a failed reservation that the customer could accidentally retry.
+      context.getLogger().log("NOTIFICATION_ENQUEUE_FAILED: " + e.getClass().getSimpleName());
     }
   }
 
@@ -129,12 +161,15 @@ public class RegistrarReservaHandler implements RequestHandler<Map<String,Object
 
   private Showtime findShowtime(Connection connection, long showtimeId) throws Exception {
     try (PreparedStatement statement = connection.prepareStatement(
-        "SELECT id, room_id, base_price FROM showtimes WHERE id = ?")) {
+        "SELECT id, room_id, base_price, status FROM showtimes WHERE id = ? FOR UPDATE")) {
       statement.setLong(1, showtimeId);
       statement.setQueryTimeout(10);
       try (ResultSet row = statement.executeQuery()) {
         if (!row.next()) {
           throw new ApiException(404, "Not Found", "Showtime no encontrado con id: " + showtimeId);
+        }
+        if (!"SCHEDULED".equals(row.getString("status"))) {
+          throw new ApiException(409, "Conflict", "La función ya no está disponible para reservar");
         }
         return new Showtime(row.getLong("room_id"), row.getBigDecimal("base_price"));
       }
@@ -232,8 +267,7 @@ public class RegistrarReservaHandler implements RequestHandler<Map<String,Object
     if (!(rawJwt instanceof Map<?,?> jwt)) return null;
     Object rawClaims = jwt.get("claims");
     if (!(rawClaims instanceof Map<?,?> claims)) return null;
-    Object email = claims.get("email");
-    return email == null ? null : email.toString();
+    return CognitoClaims.verifiedEmail(claims);
   }
 
   private void rollback(Connection connection) {

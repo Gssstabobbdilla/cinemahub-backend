@@ -3,6 +3,7 @@ package com.cinemahub.cinemahub.lambda.order;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.cinemahub.cinemahub.lambda.shared.DatabaseConnection;
+import com.cinemahub.cinemahub.lambda.shared.CognitoClaims;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -27,7 +28,7 @@ public class ConsultarOrdenHandler implements RequestHandler<Map<String,Object>,
     }
 
     Map<?,?> claims = jwtClaims(event);
-    String email = claims == null || claims.get("email") == null ? null : claims.get("email").toString();
+    String email = CognitoClaims.verifiedEmail(claims);
     if (email == null || email.isBlank()) return error(401, "Unauthorized", "Debes iniciar sesión");
 
     try (Connection connection = DatabaseConnection.open()) {

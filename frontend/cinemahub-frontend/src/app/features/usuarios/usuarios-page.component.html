@@ -31,36 +31,18 @@
 
           <span class="cell-roles">
             <span class="role-chips">
-              @for (role of rolesFor(user.id); track role.id) {
+              @if (!rolesAreLoaded(user.id)) {
+                <span class="role-chip role-chip--none">Consultando…</span>
+              } @else { @for (role of rolesFor(user.id); track role.id) {
                 <span class="role-chip" [class.role-chip--admin]="role.name === 'ROLE_ADMIN'">
                   {{ role.name }}
-                  <button
-                    type="button"
-                    class="chip-remove"
-                    (click)="removeRole(user.id, role.id)"
-                    [attr.aria-label]="'Quitar rol ' + role.name"
-                  >
-                    ×
-                  </button>
                 </span>
               } @empty {
                 <span class="role-chip role-chip--none">Sin roles</span>
-              }
+              } }
             </span>
 
-            @if (assigningRoleFor() === user.id) {
-              <span class="role-add-form">
-                <select (change)="onSelectedRoleChange($event)">
-                  @for (role of allRoles(); track role.id) {
-                    <option [value]="role.id">{{ role.name }}</option>
-                  }
-                </select>
-                <button type="button" class="icon-btn" [disabled]="savingRole()" (click)="confirmAssignRole(user.id)">✓</button>
-                <button type="button" class="icon-btn" (click)="cancelAssignRole()">×</button>
-              </span>
-            } @else {
-              <button type="button" class="role-chip role-chip--add" (click)="startAssignRole(user.id)">+ rol</button>
-            }
+            <small class="role-source">Acceso gestionado en Cognito</small>
           </span>
 
           <span>

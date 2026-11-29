@@ -12,10 +12,10 @@ export interface CurrentUserSession {
 
 interface JwtPayload {
   sub: string;
-  userId: number;
-  firstName: string;
-  lastName: string;
-  roles: string[];
+  userId?: number;
+  firstName?: string;
+  lastName?: string;
+  roles?: string[];
   exp: number;
 }
 
@@ -26,7 +26,7 @@ interface JwtPayload {
 export class CurrentUserService {
   private tokenStorage = inject(TokenStorageService);
 
-  private session = signal<CurrentUserSession | null>(this.restoreFromToken());
+  readonly session = signal<CurrentUserSession | null>(this.restoreFromToken());
 
   readonly userId = computed(() => this.session()?.userId ?? null);
   readonly fullName = computed(() => {
@@ -39,10 +39,12 @@ export class CurrentUserService {
 
   setSession(session: CurrentUserSession): void {
     this.session.set(session);
+    this.tokenStorage.setUserSession(session);
   }
 
   clear(): void {
     this.session.set(null);
+    this.tokenStorage.clearUserSession();
   }
 
   private restoreFromToken(): CurrentUserSession | null {
@@ -57,13 +59,20 @@ export class CurrentUserService {
       return null;
     }
 
-    return {
-      userId: payload.userId,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-      email: payload.sub,
-      roles: payload.roles ?? []
-    };
+    const storedSession = this.tokenStorage.getUserSession();
+    if (storedSession) return storedSession;
+
+    // Compatibilidad temporal con los JWT emitidos por el backend Spring anterior a Cognito.
+    if (payload.userId && payload.firstName && payload.lastName) {
+      return {
+        userId: payload.userId,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        email: payload.sub,
+        roles: payload.roles ?? []
+      };
+    }
+    return null;
   }
 
   private decode(token: string): JwtPayload | null {

@@ -24,6 +24,13 @@ export interface AppError {
 function toAppError(httpError: HttpErrorResponse): AppError {
   const body = httpError.error as ApiErrorBody | null;
 
+  // Angular can wrap an HTML error page (for example, a missing API route served
+  // by the frontend origin) in a SyntaxError while trying to parse it as JSON.
+  // Never show that parser detail to the user as if it were the real API error.
+  if (body instanceof SyntaxError) {
+    return { status: httpError.status, message: 'El servidor devolvió una respuesta inesperada. Inténtalo de nuevo más tarde.' };
+  }
+
   if (body?.fields) {
     return {
       status: httpError.status,

@@ -1,22 +1,16 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { from, switchMap } from 'rxjs';
 
-import { TokenStorageService } from '../services/token-storage.service';
+import { CognitoSessionService } from '../services/cognito-session.service';
 
-// El backend todavía no valida JWT (UserService.register guarda el password sin encriptar,
-// con un TODO pendiente de Spring Security — ver conversación previa del backend). Este
-// interceptor queda listo para cuando eso exista: hoy, si no hay token guardado, no agrega
-// el header y la request sigue exactamente igual que antes.
+// Adjunta el ID token de Cognito y deja que el interceptor renueve la sesión antes de cada
+// petición privada. Las rutas públicas siguen funcionando sin token.
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const tokenStorage = inject(TokenStorageService);
-  const token = tokenStorage.getToken();
-
-  if (!token) {
-    return next(req);
-  }
-
-  const authReq = req.clone({
-    setHeaders: { Authorization: `Bearer ${token}` }
-  });
-  return next(authReq);
+  const cognitoSession = inject(CognitoSessionService);
+  return from(cognitoSession.getIdToken()).pipe(
+    switchMap(token => next(token
+      ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+      : req))
+  );
 };

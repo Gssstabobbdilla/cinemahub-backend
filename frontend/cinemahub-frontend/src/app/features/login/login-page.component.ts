@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { AppError } from '../../core/interceptors/error.interceptor';
 import { AuthService } from '../../core/services/auth.service';
 
-type Mode = 'login' | 'register';
+type Mode = 'login' | 'register' | 'confirm';
 
 @Component({
   selector: 'app-login-page',
@@ -24,10 +24,13 @@ export class LoginPageComponent {
   password = signal('');
   firstName = signal('');
   lastName = signal('');
+  verificationCode = signal('');
+  private pendingPassword = '';
 
   setMode(mode: Mode): void {
     this.mode.set(mode);
     this.error.set(null);
+    if (mode !== 'confirm') this.pendingPassword = '';
   }
 
   onEmailChange(event: Event): void {
@@ -46,8 +49,28 @@ export class LoginPageComponent {
     this.lastName.set((event.target as HTMLInputElement).value);
   }
 
+  onVerificationCodeChange(event: Event): void {
+    this.verificationCode.set((event.target as HTMLInputElement).value);
+  }
+
   submit(): void {
     const email = this.email().trim();
+    if (this.mode() === 'confirm') {
+      const code = this.verificationCode().trim();
+      if (!code || !this.pendingPassword) {
+        this.error.set('Ingresa el código que enviamos a tu correo.');
+        return;
+      }
+
+      this.loading.set(true);
+      this.error.set(null);
+      this.authService.confirmRegistration(email, this.pendingPassword, code).subscribe({
+        next: () => this.onSuccess(),
+        error: (err: AppError) => this.onError(err)
+      });
+      return;
+    }
+
     const password = this.password();
 
     if (!email || !password) {
@@ -76,7 +99,20 @@ export class LoginPageComponent {
     }
 
     this.authService.register({ firstName, lastName, email, password }).subscribe({
-      next: () => this.onSuccess(),
+      next: result => {
+        this.loading.set(false);
+        if (result.needsConfirmation) {
+          this.pendingPassword = password;
+          this.verificationCode.set('');
+          this.mode.set('confirm');
+          this.error.set('Te enviamos un código de verificación a tu correo.');
+          return;
+        }
+        this.authService.login({ email, password }).subscribe({
+          next: () => this.onSuccess(),
+          error: (err: AppError) => this.onError(err)
+        });
+      },
       error: (err: AppError) => this.onError(err)
     });
   }

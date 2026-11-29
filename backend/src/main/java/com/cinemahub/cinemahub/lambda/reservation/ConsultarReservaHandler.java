@@ -3,6 +3,7 @@ package com.cinemahub.cinemahub.lambda.reservation;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.cinemahub.cinemahub.lambda.shared.DatabaseConnection;
+import com.cinemahub.cinemahub.lambda.shared.CognitoClaims;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.sql.Connection;
@@ -26,7 +27,7 @@ public class ConsultarReservaHandler implements RequestHandler<Map<String,Object
     }
 
     Map<?,?> claims = jwtClaims(event);
-    String email = claims == null ? null : stringClaim(claims.get("email"));
+    String email = CognitoClaims.verifiedEmail(claims);
     if (email == null || email.isBlank()) {
       return error(401, "Unauthorized", "Debes iniciar sesión");
     }

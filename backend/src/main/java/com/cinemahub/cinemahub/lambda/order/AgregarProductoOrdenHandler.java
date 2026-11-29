@@ -3,6 +3,7 @@ package com.cinemahub.cinemahub.lambda.order;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.cinemahub.cinemahub.lambda.shared.DatabaseConnection;
+import com.cinemahub.cinemahub.lambda.shared.CognitoClaims;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -28,7 +29,7 @@ public class AgregarProductoOrdenHandler implements RequestHandler<Map<String,Ob
       return error(e.status, e.type, e.getMessage());
     }
     Map<?,?> claims = jwtClaims(event);
-    String email = claims == null || claims.get("email") == null ? null : claims.get("email").toString();
+    String email = CognitoClaims.verifiedEmail(claims);
     if (email == null || email.isBlank()) return error(401, "Unauthorized", "Debes iniciar sesión");
 
     AddProductRequest request;
