@@ -130,7 +130,12 @@
 
 .table-row {
   border-top: 1px solid #f0f0f0;
+  color: #1a1a1a;
   transition: background 0.1s ease;
+
+  > span:not(.cell-title):not(.cell-price) {
+    color: #1a1a1a;
+  }
 
   &:hover {
     background: #fafafa;

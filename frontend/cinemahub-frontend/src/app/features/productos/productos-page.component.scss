@@ -207,6 +207,10 @@ $text-muted: #718096;
   border: 1px solid $border-color;
   padding: 0.75rem;
   border-radius: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -218,17 +222,27 @@ $text-muted: #718096;
   }
 
   .stock-adjuster-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
     gap: 0.4rem;
 
     select, input {
-      flex: 1;
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
       padding: 0.4rem;
       border: 1px solid $border-color;
       border-radius: 6px;
       font-size: 0.8rem;
       outline: none;
     }
+  }
+
+  @media (max-width: 360px) {
+    .stock-adjuster-row { grid-template-columns: minmax(0, 1fr); }
   }
 
   .stock-adjuster-actions {
