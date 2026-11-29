@@ -15,7 +15,13 @@ resource "aws_lambda_code_signing_config" "this" {
 resource "aws_sqs_queue" "lambda_dlq" {
   name              = "${var.project_name}-${local.env}-lambda-dlq"
   kms_master_key_id = aws_kms_key.logs_cmk.arn
-  tags              = local.common_tags
+  redrive_allow_policy = jsonencode({
+    redrivePermission = "byQueue"
+    sourceQueueArns = [
+      "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:${var.project_name}-${local.env}-reservation-notifications"
+    ]
+  })
+  tags = local.common_tags
 }
 
 resource "aws_iam_role_policy" "lambda_dlq_send" {

@@ -114,3 +114,26 @@ variable "lambda_timeout" {
   default     = 15
 }
 
+variable "notification_sender_email" {
+  description = "Remitente verificado de los correos de CinemaHub enviados por SES"
+  type        = string
+  default     = "no-reply@cinemahubpe.com"
+}
+
+variable "operations_alert_email" {
+  description = "Correo que recibe alertas operativas de CloudWatch mediante SNS; vacío desactiva la suscripción"
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.operations_alert_email == "" || can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.operations_alert_email))
+    error_message = "operations_alert_email debe ser una dirección de correo válida o quedar vacío."
+  }
+}
+
+variable "reservation_email_notifications_enabled" {
+  description = "Activa los correos transaccionales a clientes después de habilitar SES fuera del sandbox"
+  type        = bool
+  default     = false
+}
+

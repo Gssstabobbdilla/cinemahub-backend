@@ -24,16 +24,19 @@ resource "aws_lambda_function" "registrar_reserva" {
 
   environment {
     variables = {
-      DB_HOST       = aws_db_proxy.cinemahub.endpoint
-      DB_PORT       = tostring(var.db_port)
-      DB_NAME       = var.db_name
-      DB_SECRET_ARN = aws_db_instance.cinemahub.master_user_secret[0].secret_arn
+      DB_HOST                = aws_db_proxy.cinemahub.endpoint
+      DB_PORT                = tostring(var.db_port)
+      DB_NAME                = var.db_name
+      DB_SECRET_ARN          = aws_db_instance.cinemahub.master_user_secret[0].secret_arn
+      NOTIFICATIONS_ENABLED  = tostring(var.reservation_email_notifications_enabled)
+      NOTIFICATION_QUEUE_URL = var.reservation_email_notifications_enabled ? aws_sqs_queue.notifications.url : ""
     }
   }
 
   depends_on = [
     aws_iam_role_policy_attachment.lambda_vpc_access,
-    aws_iam_role_policy.lambda_read_rds_secret
+    aws_iam_role_policy.lambda_read_rds_secret,
+    aws_iam_role_policy.lambda_send_reservation_notifications
   ]
 
   tags = merge(local.common_tags, {
