@@ -27,9 +27,10 @@
         "cognito-idp:DescribeUserPoolClient",
         "cognito-idp:DescribeUserPoolDomain",
         "cognito-idp:DescribeResourceServer",
-        "cognito-idp:ListTagsForResource"
+        "cognito-idp:ListTagsForResource",
+        "cognito-idp:GetUserPoolMfaConfig"
       ],
-      "Resource": "arn:aws:cognito-idp:us-east-2:829999272931:userpool/cinemahub-dev-*"
+      "Resource": "arn:aws:cognito-idp:us-east-2:829999272931:userpool/us-east-2_*"
     },
     {
       "Sid": "TerraformSnsSqsSesRead",
@@ -57,9 +58,26 @@
       "Effect": "Allow",
       "Action": [
         "lambda:GetEventSourceMapping",
-        "lambda:ListEventSourceMappings"
+        "lambda:ListTags"
       ],
       "Resource": "arn:aws:lambda:us-east-2:829999272931:event-source-mapping:*"
+    },
+    {
+      "Sid": "TerraformListLambdaEventSourceMappings",
+      "Effect": "Allow",
+      "Action": "lambda:ListEventSourceMappings",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformFrontendBucketAclRead",
+      "Effect": "Allow",
+      "Action": "s3:GetBucketAcl",
+      "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
     },
     {
       "Sid": "TerraformCloudWatchAlarmRead",

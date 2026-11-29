@@ -131,6 +131,20 @@
       "Resource": "*"
     },
     {
+      "Sid": "TerraformStateRefreshReadGaps",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:GetUserPoolMfaConfig",
+        "s3:GetBucketAcl",
+        "lambda:ListTags"
+      ],
+      "Resource": [
+        "arn:aws:cognito-idp:us-east-2:829999272931:userpool/us-east-2_*",
+        "arn:aws:s3:::cinemahub-dev-frontend-829999272931",
+        "arn:aws:lambda:us-east-2:829999272931:event-source-mapping:*"
+      ]
+    },
+    {
       "Sid": "TerraformCloudWatchAlarms",
       "Effect": "Allow",
       "Action": [

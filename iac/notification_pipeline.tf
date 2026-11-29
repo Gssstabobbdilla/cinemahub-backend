@@ -22,37 +22,6 @@ locals {
     { for key, _ in local.admin_lambda_handlers : "admin-${key}" => "${var.project_name}-${local.env}-admin-${key}" }
   )
 
-  existing_lambda_log_groups = toset([
-    "admin-categorias-producto",
-    "admin-consultar-cines",
-    "admin-consultar-clasificaciones",
-    "admin-consultar-salas",
-    "admin-crear-cine",
-    "admin-crear-funcion",
-    "admin-crear-pelicula",
-    "admin-crear-producto",
-    "admin-crear-sala",
-    "admin-promociones",
-    "buscar-funciones",
-    "consultar-asientos",
-    "consultar-asientos-reserva",
-    "consultar-cartelera",
-    "consultar-funcion",
-    "consultar-orden",
-    "consultar-productos",
-    "consultar-reservas",
-    "crear-orden",
-    "realizar-pago",
-    "registrar-reserva",
-    "sincronizar-usuario"
-  ])
-}
-
-# Importa los grupos que Lambda ya creó y establece retención/cifrado sin borrarlos.
-import {
-  for_each = local.existing_lambda_log_groups
-  to       = aws_cloudwatch_log_group.lambda[each.value]
-  id       = "/aws/lambda/${local.lambda_function_names[each.value]}"
 }
 
 resource "aws_cloudwatch_log_group" "lambda" {
