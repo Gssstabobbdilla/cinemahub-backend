@@ -87,34 +87,38 @@
 
       <label>
         Clasificación
-        <select (change)="onClassificationChange($event)">
+        <select [value]="formClassificationId() ?? ''" [disabled]="classifications().length === 0" (change)="onClassificationChange($event)">
+          @if (classifications().length === 0) {
+            <option value="">No hay clasificaciones disponibles</option>
+          } @else {
+            <option value="">Selecciona una clasificación…</option>
+          }
           @for (c of classifications(); track c.id) {
-            <option [value]="c.id" [selected]="c.id === formClassificationId()">{{ c.code }}</option>
+            <option [value]="c.id">{{ c.code }}</option>
           }
         </select>
       </label>
 
-      @if (editingMovie()) {
-        <label>
-          Sinopsis
-          <textarea [value]="formSynopsis()" (input)="onSynopsisChange($event)" placeholder="Sinopsis de la película..."></textarea>
-        </label>
+      <label>
+        Sinopsis
+        <textarea [value]="formSynopsis()" (input)="onSynopsisChange($event)" placeholder="Sinopsis de la película..."></textarea>
+      </label>
 
-        <label>
-          Fecha de estreno
-          <input type="date" [value]="formReleaseDate()" (input)="onReleaseDateChange($event)" />
-        </label>
+      <label>
+        Fecha de estreno
+        <input type="date" [value]="formReleaseDate()" (input)="onReleaseDateChange($event)" />
+      </label>
 
-        <label>
-          URL de póster
-          <input type="text" [value]="formPosterUrl()" (input)="onPosterUrlChange($event)" placeholder="https://…" />
-        </label>
+      <label>
+        URL del póster
+        <input type="url" [value]="formPosterUrl()" (input)="onPosterUrlChange($event)" placeholder="https://…" />
+        <small>URL HTTPS pública a la imagen. CinemaHub guardará el enlace; no subirá archivos.</small>
+      </label>
 
-        <label>
-          URL de tráiler
-          <input type="text" [value]="formTrailerUrl()" (input)="onTrailerUrlChange($event)" placeholder="https://…" />
-        </label>
-      }
+      <label>
+        URL de tráiler (opcional)
+        <input type="url" [value]="formTrailerUrl()" (input)="onTrailerUrlChange($event)" placeholder="https://…" />
+      </label>
 
       <div class="modal-actions">
         <button type="button" class="btn-secondary" (click)="closeForm()">Cancelar</button>

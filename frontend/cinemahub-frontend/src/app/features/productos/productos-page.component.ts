@@ -24,6 +24,9 @@ export class ProductosPageComponent implements OnInit {
   error = signal<string | null>(null);
 
   showForm = signal(false);
+  showCategoryForm = signal(false);
+  newCategoryName = signal('');
+  savingCategory = signal(false);
   editingProduct = signal<Product | null>(null);
   saving = signal(false);
 
@@ -41,7 +44,10 @@ export class ProductosPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.categoryService.findAll().subscribe({
-      next: categories => this.categories.set(categories)
+      next: categories => this.categories.set(categories),
+      error: (err: AppError) => this.error.set(err.status === 401 || err.status === 403
+        ? 'No se pudieron cargar las categorías. Renueva tu sesión de administrador e inténtalo otra vez.'
+        : err.message)
     });
     this.loadProducts();
   }
@@ -71,6 +77,7 @@ export class ProductosPageComponent implements OnInit {
     this.formCategoryId.set(this.categories()[0]?.id ?? null);
     this.formImageUrl.set('');
     this.formDescription.set('');
+    this.showCategoryForm.set(false);
     this.showForm.set(true);
   }
 
@@ -110,27 +117,70 @@ export class ProductosPageComponent implements OnInit {
     this.formDescription.set((event.target as HTMLTextAreaElement).value);
   }
 
+  openCategoryForm(): void {
+    this.newCategoryName.set('');
+    this.showCategoryForm.set(true);
+    this.error.set(null);
+  }
+
+  cancelCategoryForm(): void {
+    this.showCategoryForm.set(false);
+  }
+
+  onCategoryNameChange(event: Event): void {
+    this.newCategoryName.set((event.target as HTMLInputElement).value);
+  }
+
+  saveCategory(): void {
+    const name = this.newCategoryName().trim();
+    if (!name || name.length > 100) {
+      this.error.set('El nombre de la categoría debe tener entre 1 y 100 caracteres.');
+      return;
+    }
+
+    this.savingCategory.set(true);
+    this.categoryService.create({ name }).subscribe({
+      next: category => {
+        this.categories.update(categories => [...categories, category]);
+        this.formCategoryId.set(category.id);
+        this.showCategoryForm.set(false);
+        this.savingCategory.set(false);
+        this.error.set(null);
+      },
+      error: (err: AppError) => {
+        this.error.set(err.message);
+        this.savingCategory.set(false);
+      }
+    });
+  }
+
   save(): void {
     const name = this.formName().trim();
     const price = this.formPrice();
     const categoryId = this.formCategoryId();
+    const editing = this.editingProduct();
 
-    if (!name || price === null || !categoryId) {
-      this.error.set('Completa nombre, precio y categoría.');
+    if (!name || price === null || (!editing && !categoryId)) {
+      this.error.set(this.categories().length === 0 && !editing
+        ? 'Primero agrega una categoría para este producto.'
+        : 'Completa nombre, precio y categoría.');
+      return;
+    }
+    const imageUrl = this.formImageUrl().trim();
+    if (imageUrl && !isHttpsUrl(imageUrl)) {
+      this.error.set('La imagen debe usar una URL HTTPS válida.');
       return;
     }
 
     this.saving.set(true);
     this.error.set(null);
 
-    const editing = this.editingProduct();
-
     if (editing) {
       this.productService
         .update(editing.id, {
           name,
           price,
-          imageUrl: this.formImageUrl() || undefined,
+          imageUrl: imageUrl || undefined,
           description: this.formDescription() || undefined
         })
         .subscribe({
@@ -147,7 +197,7 @@ export class ProductosPageComponent implements OnInit {
       return;
     }
 
-    this.productService.create({ categoryId, name, price }).subscribe({
+    this.productService.create({ categoryId: categoryId!, name, price, imageUrl: imageUrl || undefined }).subscribe({
       next: () => {
         this.saving.set(false);
         this.showForm.set(false);
@@ -205,5 +255,14 @@ export class ProductosPageComponent implements OnInit {
           this.savingStock.set(false);
         }
       });
+  }
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !!url.hostname;
+  } catch {
+    return false;
   }
 }

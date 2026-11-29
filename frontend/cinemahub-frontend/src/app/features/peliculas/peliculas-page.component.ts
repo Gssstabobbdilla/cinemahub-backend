@@ -42,10 +42,17 @@ export class PeliculasPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.classificationService.findAll().subscribe({
-      next: classifications => this.classifications.set(classifications)
+      next: classifications => {
+        this.classifications.set(classifications);
+        if (classifications.length === 0) this.error.set('No hay clasificaciones registradas.');
+      },
+      error: (err: AppError) => this.error.set(err.status === 401 || err.status === 403
+        ? 'No se pudieron cargar las clasificaciones. Renueva tu sesión de administrador e inténtalo otra vez.'
+        : err.message)
     });
     this.genreService.findAll().subscribe({
-      next: genres => this.allGenres.set(genres)
+      next: genres => this.allGenres.set(genres),
+      error: (err: AppError) => this.error.set(err.message)
     });
     this.loadMovies();
   }
@@ -161,7 +168,16 @@ export class PeliculasPageComponent implements OnInit {
     const classificationId = this.formClassificationId();
 
     if (!title || !duration || !classificationId) {
-      this.error.set('Completa título, duración y clasificación.');
+      this.error.set(this.classifications().length === 0
+        ? 'No hay clasificaciones disponibles. Recarga el catálogo o informa al administrador.'
+        : 'Completa título, duración y clasificación.');
+      return;
+    }
+
+    const posterUrl = this.formPosterUrl().trim();
+    const trailerUrl = this.formTrailerUrl().trim();
+    if ((posterUrl && !isHttpsUrl(posterUrl)) || (trailerUrl && !isHttpsUrl(trailerUrl))) {
+      this.error.set('El póster y el tráiler deben usar una URL HTTPS válida.');
       return;
     }
 
@@ -177,8 +193,8 @@ export class PeliculasPageComponent implements OnInit {
           synopsis: this.formSynopsis() || undefined,
           duration,
           releaseDate: this.formReleaseDate() || undefined,
-          posterUrl: this.formPosterUrl() || undefined,
-          trailerUrl: this.formTrailerUrl() || undefined,
+          posterUrl: posterUrl || undefined,
+          trailerUrl: trailerUrl || undefined,
           classificationId
         })
         .subscribe({
@@ -195,7 +211,15 @@ export class PeliculasPageComponent implements OnInit {
       return;
     }
 
-    this.movieService.create({ title, duration, classificationId }).subscribe({
+    this.movieService.create({
+      title,
+      duration,
+      classificationId,
+      synopsis: this.formSynopsis() || undefined,
+      releaseDate: this.formReleaseDate() || undefined,
+      posterUrl: posterUrl || undefined,
+      trailerUrl: trailerUrl || undefined
+    }).subscribe({
       next: () => {
         this.saving.set(false);
         this.showForm.set(false);
@@ -240,5 +264,14 @@ export class PeliculasPageComponent implements OnInit {
       next: () => this.loadGenresFor(movieId),
       error: (err: AppError) => this.error.set(err.message)
     });
+  }
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !!url.hostname;
+  } catch {
+    return false;
   }
 }
