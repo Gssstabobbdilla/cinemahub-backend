@@ -49,6 +49,7 @@
 
     private loadPromotions(): void {
       this.loading.set(true);
+      this.error.set(null);
       this.promotionService.findByStatus(this.statusFilter()).subscribe({
         next: promotions => {
           this.promotions.set(promotions);
@@ -75,6 +76,7 @@
 
     private loadCoupons(promotionId: number): void {
       this.loadingCoupons.set(true);
+      this.error.set(null);
       this.couponService.findByPromotion(promotionId).subscribe({
         next: coupons => {
           this.coupons.set(coupons);
@@ -217,11 +219,6 @@
           this.loadCoupons(promotion.id);
         },
         error: (err: AppError) => {
-          //this.error.set(err.message);
-          //this.savingCoupon.set(false);
-          console.log('ERROR DEL BACKEND:', err);
-          console.log('MESSAGE:', err.message);
-
           this.error.set(err.message);
           this.savingCoupon.set(false);
         }
