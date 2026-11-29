@@ -43,7 +43,10 @@
         "wafv2:UntagResource",
         "wafv2:ListAvailableManagedRuleGroups"
       ],
-      "Resource": "arn:aws:wafv2:us-east-1:829999272931:global/webacl/cinemahub-dev-*/*"
+      "Resource": [
+        "arn:aws:wafv2:us-east-1:829999272931:global/webacl/cinemahub-dev-*/*",
+        "arn:aws:wafv2:us-east-1:829999272931:global/managedruleset/*/*"
+      ]
     },
     {
       "Sid": "TerraformKmsCreateKey",
@@ -71,7 +74,11 @@
         "kms:UntagResource",
         "kms:CreateGrant",
         "kms:ListGrants",
-        "kms:RevokeGrant"
+        "kms:RevokeGrant",
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "kms:RetireGrant"
       ],
       "Resource": "arn:aws:kms:us-east-2:829999272931:key/*"
     },
@@ -120,9 +127,28 @@
       "Effect": "Allow",
       "Action": [
         "rds:CreateDBParameterGroup",
-        "rds:ModifyDBParameterGroup"
+        "rds:ModifyDBParameterGroup",
+        "rds:CreateDBInstance"
       ],
       "Resource": "arn:aws:rds:us-east-2:829999272931:pg:cinemahub-dev-*"
+    },
+    {
+      "Sid": "TerraformBackupStorageMount",
+      "Effect": "Allow",
+      "Action": "backup-storage:MountCapsule",
+      "Resource": "*"
+    },
+    {
+      "Sid": "TerraformApiGatewayStageTagging",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:TagResource",
+        "apigateway:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:us-east-2::/apis/*/stages",
+        "arn:aws:apigateway:us-east-2::/apis/*/stages/*"
+      ]
     },
     {
       "Sid": "TerraformProjectExecutionRoleManagement",

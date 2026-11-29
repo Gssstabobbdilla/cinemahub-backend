@@ -28,7 +28,9 @@
         "cognito-idp:DescribeUserPoolDomain",
         "cognito-idp:DescribeResourceServer",
         "cognito-idp:ListTagsForResource",
-        "cognito-idp:GetUserPoolMfaConfig"
+        "cognito-idp:GetUserPoolMfaConfig",
+        "cognito-idp:GetGroup",
+        "cognito-idp:ListGroups"
       ],
       "Resource": "arn:aws:cognito-idp:us-east-2:829999272931:userpool/us-east-2_*"
     },
@@ -74,9 +76,12 @@
       }
     },
     {
-      "Sid": "TerraformFrontendBucketAclRead",
+      "Sid": "TerraformFrontendBucketStateRead",
       "Effect": "Allow",
-      "Action": "s3:GetBucketAcl",
+      "Action": [
+        "s3:GetBucketAcl",
+        "s3:GetBucketCors"
+      ],
       "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
     },
     {

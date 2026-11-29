@@ -31,6 +31,30 @@
       }
     },
     {
+      "Sid": "TerraformVpcFlowLogGroupManagement",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:DeleteLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:DeleteRetentionPolicy",
+        "logs:AssociateKmsKey",
+        "logs:DisassociateKmsKey",
+        "logs:ListTagsForResource",
+        "logs:TagResource",
+        "logs:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/vpc/cinemahub-dev-flow-logs",
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/vpc/cinemahub-dev-flow-logs:*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
       "Sid": "TerraformApiAccessLogGroupManagement",
       "Effect": "Allow",
       "Action": [

@@ -33,6 +33,18 @@
       }
     },
     {
+      "Sid": "TerraformCognitoUserGroups",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:CreateGroup",
+        "cognito-idp:DeleteGroup",
+        "cognito-idp:GetGroup",
+        "cognito-idp:ListGroups",
+        "cognito-idp:UpdateGroup"
+      ],
+      "Resource": "arn:aws:cognito-idp:us-east-2:829999272931:userpool/us-east-2_*"
+    },
+    {
       "Sid": "TerraformSnsTopicsAndSubscriptions",
       "Effect": "Allow",
       "Action": [
@@ -136,6 +148,7 @@
       "Action": [
         "cognito-idp:GetUserPoolMfaConfig",
         "s3:GetBucketAcl",
+        "s3:GetBucketCors",
         "lambda:ListTags"
       ],
       "Resource": [
