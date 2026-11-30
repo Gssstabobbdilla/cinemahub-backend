@@ -100,6 +100,30 @@
       "Resource": "arn:aws:backup:us-east-2:829999272931:backup-plan:*"
     },
     {
+      "Sid": "TerraformBackupRecoveryPointCleanup",
+      "Effect": "Allow",
+      "Action": "backup:ListRecoveryPointsByBackupVault",
+      "Resource": "arn:aws:backup:us-east-2:829999272931:backup-vault:cinemahub-dev-backup-vault-active",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "cinemahub",
+          "aws:ResourceTag/Environment": "dev"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformRdsRecoveryPointCleanup",
+      "Effect": "Allow",
+      "Action": "backup:DeleteRecoveryPoint",
+      "Resource": "arn:aws:rds:us-east-2:829999272931:snapshot:awsbackup:*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "cinemahub",
+          "aws:ResourceTag/Environment": "dev"
+        }
+      }
+    },
+    {
       "Sid": "TerraformRdsProxyTargetCleanup",
       "Effect": "Allow",
       "Action": "rds:DeregisterDBProxyTargets",
@@ -116,7 +140,7 @@
       "Action": "kms:DeleteAlias",
       "Resource": [
         "arn:aws:kms:us-east-2:829999272931:alias/cinemahub-dev-*",
-        "arn:aws:kms:us-east-2:829999272931:key/044945f0-71e3-472b-8f1c-4913ab1bb937"
+        "arn:aws:kms:us-east-2:829999272931:key/*"
       ]
     },
     {
@@ -202,7 +226,7 @@
       "Sid": "TerraformRdsProxyCleanup",
       "Effect": "Allow",
       "Action": "rds:DeleteDBProxy",
-      "Resource": "arn:aws:rds:us-east-2:829999272931:db-proxy:prx-0150b9dead7fba7e9"
+      "Resource": "arn:aws:rds:us-east-2:829999272931:db-proxy:prx-*"
     },
     {
       "Sid": "TerraformSignerProfileCleanup",

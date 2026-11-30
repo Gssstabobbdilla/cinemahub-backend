@@ -6,11 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       confirm_destroy:
-        description: "Selecciona DESTROY para eliminar la infraestructura"
+        description: "PLAN_ONLY revisa el plan; DESTROY elimina la infraestructura"
         required: true
         type: choice
         options:
           - NO
+          - PLAN_ONLY
           - DESTROY
         default: NO
 
@@ -25,7 +26,9 @@ concurrency:
 jobs:
   terraform-destroy:
     name: Terraform Destroy - Dev
-    if: github.ref == 'refs/heads/development' && inputs.confirm_destroy == 'DESTROY'
+    if: >-
+      github.ref == 'refs/heads/development' &&
+      (inputs.confirm_destroy == 'DESTROY' || inputs.confirm_destroy == 'PLAN_ONLY')
     runs-on: ubuntu-latest
     environment: dev
 
@@ -109,8 +112,20 @@ jobs:
             -out=tfplan
 
       - name: Destroy infrastructure
+        if: inputs.confirm_destroy == 'DESTROY'
         run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
 
+      - name: Report plan-only completion
+        if: inputs.confirm_destroy == 'PLAN_ONLY'
+        run: echo "Destroy plan completed. No AWS resources were changed."
+
       - name: Verify Terraform state is empty
+        if: inputs.confirm_destroy == 'DESTROY'
         run: |
-          terraform state list
+          remaining_resources="$(terraform state list)"
+          if [[ -n "$remaining_resources" ]]; then
+            echo "Terraform state still contains resources after destroy:"
+            echo "$remaining_resources"
+            exit 1
+          fi
+          echo "Terraform state is empty."

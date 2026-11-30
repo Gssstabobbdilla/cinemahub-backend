@@ -1,6 +1,7 @@
 resource "aws_backup_vault" "cinemahub" {
-  name        = "${var.project_name}-${local.env}-backup-vault-active"
-  kms_key_arn = aws_kms_key.logs_cmk.arn
+  name          = "${var.project_name}-${local.env}-backup-vault-active"
+  kms_key_arn   = aws_kms_key.logs_cmk.arn
+  force_destroy = true
 
   tags = local.common_tags
 }
