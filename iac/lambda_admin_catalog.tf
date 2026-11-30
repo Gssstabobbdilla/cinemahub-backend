@@ -41,13 +41,19 @@ resource "aws_lambda_function" "admin_catalog" {
   }
 
   environment {
-    variables = {
-      DB_HOST              = aws_db_proxy.cinemahub.endpoint
-      DB_PORT              = tostring(var.db_port)
-      DB_NAME              = var.db_name
-      DB_SECRET_ARN        = aws_db_instance.cinemahub.master_user_secret[0].secret_arn
-      COGNITO_USER_POOL_ID = aws_cognito_user_pool.cinemahub.id
-    }
+    variables = merge(
+      {
+        DB_HOST              = aws_db_proxy.cinemahub.endpoint
+        DB_PORT              = tostring(var.db_port)
+        DB_NAME              = var.db_name
+        DB_SECRET_ARN        = aws_db_instance.cinemahub.master_user_secret[0].secret_arn
+        COGNITO_USER_POOL_ID = aws_cognito_user_pool.cinemahub.id
+      },
+      each.key == "crear-pelicula" ? {
+        REDIS_HOST = aws_elasticache_replication_group.cinemahub.primary_endpoint_address
+        REDIS_PORT = "6379"
+      } : {}
+    )
   }
 
   depends_on = [

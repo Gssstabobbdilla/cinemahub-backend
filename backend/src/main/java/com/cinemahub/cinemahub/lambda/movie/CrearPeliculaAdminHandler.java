@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.cinemahub.cinemahub.lambda.shared.CognitoClaims;
 import com.cinemahub.cinemahub.lambda.shared.DatabaseConnection;
+import com.cinemahub.cinemahub.lambda.shared.MovieCatalogCache;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -23,10 +24,14 @@ public class CrearPeliculaAdminHandler implements RequestHandler<Map<String, Obj
   @Override public Map<String, Object> handleRequest(Map<String, Object> event, Context context) {
     String routeKey = event == null ? "" : String.valueOf(event.get("routeKey"));
     if (routeKey.startsWith("PATCH /movies/") || routeKey.endsWith("/genres") || routeKey.contains("/genres/")) {
-      return new AdministrarGenerosEstadoPeliculaHandler().handleRequest(event, context);
+      Map<String, Object> response = new AdministrarGenerosEstadoPeliculaHandler().handleRequest(event, context);
+      invalidateAfterSuccessfulWrite(routeKey, response);
+      return response;
     }
     if ("PUT /movies/{id}".equals(routeKey)) {
-      return new EditarPeliculaAdminHandler().handleRequest(event, context);
+      Map<String, Object> response = new EditarPeliculaAdminHandler().handleRequest(event, context);
+      invalidateAfterSuccessfulWrite(routeKey, response);
+      return response;
     }
     if (!CognitoClaims.isAdmin(event)) return error(403, "Forbidden", "Se requiere el rol ADMIN");
     MovieRequest request;
@@ -68,6 +73,7 @@ public class CrearPeliculaAdminHandler implements RequestHandler<Map<String, Obj
         }
         Map<String, Object> movie = readMovie(connection, id);
         connection.commit();
+        MovieCatalogCache.invalidate();
         return response(201, JSON.writeValueAsString(movie));
       } catch (SQLException e) {
         connection.rollback();
@@ -152,6 +158,13 @@ public class CrearPeliculaAdminHandler implements RequestHandler<Map<String, Obj
   private static Map<String, Object> response(int status, String body) {
     return Map.of("statusCode", status, "headers", Map.of("content-type", "application/json; charset=utf-8"),
         "isBase64Encoded", false, "body", body);
+  }
+
+  private static void invalidateAfterSuccessfulWrite(String routeKey, Map<String, Object> response) {
+    if (("PUT /movies/{id}".equals(routeKey) || "PATCH /movies/{id}/status".equals(routeKey))
+        && response.get("statusCode") instanceof Number status && status.intValue() >= 200 && status.intValue() < 300) {
+      MovieCatalogCache.invalidate();
+    }
   }
 
   private record MovieRequest(String title, int duration, long classificationId, String synopsis,

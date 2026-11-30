@@ -20,6 +20,8 @@ resource "aws_lambda_function" "consultar_cartelera" {
       DB_PORT       = tostring(var.db_port)
       DB_NAME       = var.db_name
       DB_SECRET_ARN = aws_db_instance.cinemahub.master_user_secret[0].secret_arn
+      REDIS_HOST    = aws_elasticache_replication_group.cinemahub.primary_endpoint_address
+      REDIS_PORT    = "6379"
     }
   }
   depends_on = [aws_iam_role_policy_attachment.lambda_vpc_access, aws_iam_role_policy.lambda_read_rds_secret]

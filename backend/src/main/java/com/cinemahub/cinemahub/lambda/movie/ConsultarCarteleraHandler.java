@@ -1,6 +1,7 @@
 package com.cinemahub.cinemahub.lambda.movie;
 
 import com.cinemahub.cinemahub.lambda.shared.DatabaseConnection;
+import com.cinemahub.cinemahub.lambda.shared.MovieCatalogCache;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
@@ -32,7 +33,11 @@ public class ConsultarCarteleraHandler implements RequestHandler<Map<String,Obje
         return movie == null ? error(404, "Not Found", "No se encontró la película")
             : response(200, JSON.writeValueAsString(movie));
       }
-      return response(200, JSON.writeValueAsString(find(status)));
+      String cached = MovieCatalogCache.get(status);
+      if (cached != null) return response(200, cached);
+      String body = JSON.writeValueAsString(find(status));
+      MovieCatalogCache.put(status, body);
+      return response(200, body);
     }
     catch (Exception e) {
       if (e instanceof SQLException sql) {
