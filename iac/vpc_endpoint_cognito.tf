@@ -57,13 +57,20 @@ resource "aws_vpc_endpoint" "cognito_idp" {
     Statement = [{
       Sid       = "AllowLambdaToManageAndVerifyUserGroups"
       Effect    = "Allow"
-      Principal = { AWS = aws_iam_role.lambda_execution.arn }
+      # La condición limita el acceso al ARN del rol que usa la Lambda.
+      # Principal debe ser amplio para aplicar esta condición al endpoint.
+      Principal = "*"
       Action = [
         "cognito-idp:AdminAddUserToGroup",
         "cognito-idp:AdminListGroupsForUser",
         "cognito-idp:ListUsers"
       ]
       Resource = aws_cognito_user_pool.cinemahub.arn
+      Condition = {
+        ArnEquals = {
+          "aws:PrincipalArn" = aws_iam_role.lambda_execution.arn
+        }
+      }
     }]
   })
 
