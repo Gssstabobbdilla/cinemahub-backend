@@ -55,8 +55,8 @@ resource "aws_vpc_endpoint" "cognito_idp" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Sid       = "AllowLambdaToManageAndVerifyUserGroups"
-      Effect    = "Allow"
+      Sid    = "AllowLambdaToManageAndVerifyUserGroups"
+      Effect = "Allow"
       # La condición limita el acceso al ARN del rol que usa la Lambda.
       # Principal debe ser amplio para aplicar esta condición al endpoint.
       Principal = "*"
