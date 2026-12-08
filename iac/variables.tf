@@ -97,7 +97,7 @@ variable "db_allocated_storage_gb" {
 }
 
 variable "lambda_runtime" {
-  description = "Runtime de Node.js para las funciones Lambda sin lógica de negocio"
+  description = "Runtime de las funciones Lambda Node.js que usan este valor configurable"
   type        = string
   default     = "nodejs22.x"
 }
@@ -112,6 +112,17 @@ variable "lambda_timeout" {
   description = "Tiempo máximo de ejecución en segundos para cada función Lambda"
   type        = number
   default     = 15
+}
+
+variable "payment_simulation_outcome" {
+  description = "Resultado de la simulación de pago ejecutada por la Lambda"
+  type        = string
+  default     = "APPROVED"
+
+  validation {
+    condition     = contains(["APPROVED", "REJECTED"], upper(var.payment_simulation_outcome))
+    error_message = "payment_simulation_outcome debe ser APPROVED o REJECTED."
+  }
 }
 
 variable "notification_sender_email" {
