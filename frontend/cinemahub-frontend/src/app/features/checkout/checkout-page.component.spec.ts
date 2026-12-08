@@ -147,7 +147,7 @@ describe('CheckoutPageComponent', () => {
     expect(fixture.componentInstance.order()).toEqual(updatedOrder);
   });
 
-  it('pay registra el pago simulado con approved true y marca paid()', () => {
+  it('pay solicita la simulación de pago al servidor y marca paid()', () => {
     orderServiceSpy.createFromReservation.mockReturnValue(of(order));
     fixture.detectChanges();
 
@@ -169,7 +169,7 @@ describe('CheckoutPageComponent', () => {
 
     expect(orderServiceSpy.registerPayment).toHaveBeenCalledWith(
       1,
-      expect.objectContaining({ paymentMethod: 'CARD', approved: true })
+      { paymentMethod: 'CARD' }
     );
     expect(fixture.componentInstance.paid()).toBe(true);
     expect(fixture.componentInstance.order()).toEqual(paidOrder);

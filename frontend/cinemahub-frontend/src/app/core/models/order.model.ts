@@ -36,10 +36,7 @@ export interface Payment {
   paidAt: string | null;
 }
 
-// approved simula el resultado de la pasarela de pago (ver nota en el DTO del backend);
-// cuando se integre una pasarela real esto lo va a determinar la respuesta de esa pasarela.
+// El cliente solo indica el medio; el servidor simula el resultado y genera el código.
 export interface RegisterPaymentRequest {
   paymentMethod: string;
-  transactionCode?: string;
-  approved: boolean;
 }
