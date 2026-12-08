@@ -50,6 +50,17 @@ public class RealizarPagoHandler implements RequestHandler<Map<String,Object>,Ma
         PaymentOrder order = lockOrder(c, orderId);
         if (order == null) return rollbackError(c, 404, "Not Found", "Orden no encontrada");
         if (userId.longValue() != order.userId()) return rollbackError(c, 403, "Forbidden", "No tienes permiso para pagar esta orden");
+        if ("PENDING".equals(order.reservationStatus()) && !order.expiresAt().isAfter(OffsetDateTime.now())) {
+          expireReservation(c, orderId, order.reservationId());
+          c.commit();
+          return error(409, "Conflict", "La reserva expiró; no se puede procesar el pago");
+        }
+        if ("EXPIRED".equals(order.reservationStatus())) {
+          expireReservation(c, orderId, order.reservationId());
+          c.commit();
+          return error(409, "Conflict", "La reserva expiró; no se puede procesar el pago");
+        }
+        if (!"PENDING".equals(order.reservationStatus())) return rollbackError(c, 409, "Conflict", "La reserva ya no está pendiente");
         if (!"PENDING".equals(order.status())) return rollbackError(c, 409, "Conflict", "Solo se puede pagar una orden PENDING");
         String status = approved ? "APPROVED" : "REJECTED";
         OffsetDateTime now = approved ? OffsetDateTime.now() : null;
@@ -105,10 +116,23 @@ public class RealizarPagoHandler implements RequestHandler<Map<String,Object>,Ma
     }
   }
   private PaymentOrder lockOrder(Connection c, long id) throws Exception {
-    String sql = "SELECT o.reservation_id,o.total,o.status,r.user_id FROM orders o JOIN reservations r ON r.id=o.reservation_id WHERE o.id=? FOR UPDATE OF o";
+    String sql = "SELECT o.reservation_id,o.total,o.status,r.user_id,r.status AS reservation_status,r.expires_at "
+        + "FROM orders o JOIN reservations r ON r.id=o.reservation_id WHERE o.id=? FOR UPDATE OF o,r";
     try (PreparedStatement s=c.prepareStatement(sql)) { s.setLong(1,id); s.setQueryTimeout(10); try (ResultSet r=s.executeQuery()) {
-      return r.next()?new PaymentOrder(r.getLong("reservation_id"),r.getBigDecimal("total"),r.getString("status"),r.getLong("user_id")):null;
+      return r.next()?new PaymentOrder(r.getLong("reservation_id"),r.getBigDecimal("total"),r.getString("status"),
+          r.getLong("user_id"),r.getString("reservation_status"),r.getObject("expires_at",OffsetDateTime.class)):null;
     }}
+  }
+  private void expireReservation(Connection c, long orderId, long reservationId) throws Exception {
+    try (PreparedStatement s=c.prepareStatement("UPDATE reservations SET status='EXPIRED' WHERE id=? AND status='PENDING'")) {
+      s.setLong(1,reservationId); s.executeUpdate();
+    }
+    try (PreparedStatement s=c.prepareStatement("DELETE FROM reservation_seats WHERE reservation_id=?")) {
+      s.setLong(1,reservationId); s.executeUpdate();
+    }
+    try (PreparedStatement s=c.prepareStatement("UPDATE orders SET status='CANCELLED' WHERE id=? AND status='PENDING'")) {
+      s.setLong(1,orderId); s.executeUpdate();
+    }
   }
   private void awardMembershipPoints(Connection c, long userId, int points) throws Exception {
     Long membershipId = null;
@@ -131,5 +155,6 @@ public class RealizarPagoHandler implements RequestHandler<Map<String,Object>,Ma
   private static Map<String,Object> response(int code,String body) {
     return Map.of("statusCode",code,"headers",Map.of("content-type","application/json; charset=utf-8"),"isBase64Encoded",false,"body",body);
   }
-  private record PaymentOrder(long reservationId, BigDecimal total, String status, long userId) {}
+  private record PaymentOrder(long reservationId, BigDecimal total, String status, long userId,
+      String reservationStatus, OffsetDateTime expiresAt) {}
 }

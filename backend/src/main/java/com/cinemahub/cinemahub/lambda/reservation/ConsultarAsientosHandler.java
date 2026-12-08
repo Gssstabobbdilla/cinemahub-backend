@@ -23,6 +23,11 @@ public class ConsultarAsientosHandler implements RequestHandler<Map<String,Objec
       FROM seats s
       LEFT JOIN reservation_seats rs
         ON rs.showtime_id = ? AND rs.seat_id = s.id
+       AND EXISTS (
+         SELECT 1 FROM reservations r
+         WHERE r.id = rs.reservation_id
+           AND (r.status = 'CONFIRMED' OR (r.status = 'PENDING' AND r.expires_at > now()))
+       )
       WHERE s.room_id = ?
       ORDER BY s.row_label, s.seat_number
       """;
