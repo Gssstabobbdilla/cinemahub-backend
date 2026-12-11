@@ -125,6 +125,8 @@ resource "aws_iam_role_policy" "notifications_access" {
 }
 
 resource "aws_lambda_function" "notificaciones" {
+  code_signing_config_arn = local.dev_code_signing_arn
+
   function_name    = "${var.project_name}-${local.env}-notificaciones"
   role             = aws_iam_role.notifications.arn
   handler          = "com.cinemahub.cinemahub.lambda.notification.NotificarReservaHandler::handleRequest"

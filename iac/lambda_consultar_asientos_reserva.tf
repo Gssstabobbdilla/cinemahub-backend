@@ -1,4 +1,6 @@
 resource "aws_lambda_function" "consultar_asientos_reserva" {
+  code_signing_config_arn = local.dev_code_signing_arn
+
   function_name    = "${var.project_name}-${local.env}-consultar-asientos-reserva"
   role             = aws_iam_role.lambda_execution.arn
   handler          = "com.cinemahub.cinemahub.lambda.reservation.ConsultarAsientosReservaHandler::handleRequest"
