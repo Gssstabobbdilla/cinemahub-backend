@@ -1,0 +1,38 @@
+name: Checkov IaC
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - "iac/**"
+      - ".github/workflows/checkov.yml"
+  pull_request:
+    branches:
+      - development
+    paths:
+      - "iac/**"
+      - ".github/workflows/checkov.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    name: Scan Terraform with Checkov
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Scan IaC
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: iac
+          framework: terraform
+          compact: true
+          quiet: false
+          soft_fail: false
