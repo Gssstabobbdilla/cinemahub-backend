@@ -37,6 +37,8 @@ jobs:
           compact: true
           quiet: false
           soft_fail: false
+          output_format: cli,junitxml
+          output_file_path: console,results.junit.xml
 
       - name: Resumen en español
         if: always()
@@ -48,16 +50,16 @@ jobs:
             echo "Checkov terminó la revisión de Terraform sin hallazgos que hagan fallar el análisis." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Revisión de infraestructura con Checkov" >> "$GITHUB_STEP_SUMMARY"
-            echo "Checkov encontró configuraciones que requieren revisión. Abre el paso **Scan IaC** para ver las reglas afectadas y descarga el informe detallado en **Artifacts**." >> "$GITHUB_STEP_SUMMARY"
+            echo "Checkov encontró configuraciones que requieren revisión. Consulta la salida del paso **Scan IaC** y descarga el informe JUnit XML en **Artifacts** para ver cada hallazgo, recurso, archivo y guía." >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "El informe SARIF es un formato estándar que conserva los resultados detallados del escaneo." >> "$GITHUB_STEP_SUMMARY"
+          echo "El informe JUnit XML conserva cada resultado como un caso individual e incluye los detalles del hallazgo." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Guardar informe SARIF
+      - name: Guardar informe JUnit XML
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: informe-checkov-sarif
-          path: results.sarif
+          name: informe-checkov-junit-xml
+          path: results.junit.xml
           if-no-files-found: warn
           retention-days: 14
