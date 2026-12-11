@@ -29,6 +29,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Scan IaC
+        id: scan_iac
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: iac
@@ -36,3 +37,27 @@ jobs:
           compact: true
           quiet: false
           soft_fail: false
+
+      - name: Resumen en español
+        if: always()
+        env:
+          CHECKOV_OUTCOME: ${{ steps.scan_iac.outcome }}
+        run: |
+          if [[ "$CHECKOV_OUTCOME" == "success" ]]; then
+            echo "## Revisión de infraestructura con Checkov" >> "$GITHUB_STEP_SUMMARY"
+            echo "Checkov terminó la revisión de Terraform sin hallazgos que hagan fallar el análisis." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Revisión de infraestructura con Checkov" >> "$GITHUB_STEP_SUMMARY"
+            echo "Checkov encontró configuraciones que requieren revisión. Abre el paso **Scan IaC** para ver las reglas afectadas y descarga el informe detallado en **Artifacts**." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "El informe SARIF es un formato estándar que conserva los resultados detallados del escaneo." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar informe SARIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-checkov-sarif
+          path: results.sarif
+          if-no-files-found: warn
+          retention-days: 14
