@@ -31,10 +31,10 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
-      - name: Check Infracost token
+      - name: Verificar token de Infracost
         run: |
-          if [[ -z "${INFRACOST_CLI_AUTHENTICATION_TOKEN}" ]]; then
-            echo "Repository secret INFRACOST_CLI_AUTHENTICATION_TOKEN is required."
+          if [ -z "${INFRACOST_CLI_AUTHENTICATION_TOKEN}" ]; then
+            echo "Falta el secreto del repositorio INFRACOST_CLI_AUTHENTICATION_TOKEN."
             exit 1
           fi
 
@@ -66,10 +66,10 @@ jobs:
       INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
 
     steps:
-      - name: Check Infracost token
+      - name: Verificar token de Infracost
         run: |
-          if [[ -z "${INFRACOST_CLI_AUTHENTICATION_TOKEN}" ]]; then
-            echo "Repository secret INFRACOST_CLI_AUTHENTICATION_TOKEN is required."
+          if [ -z "${INFRACOST_CLI_AUTHENTICATION_TOKEN}" ]; then
+            echo "Falta el secreto del repositorio INFRACOST_CLI_AUTHENTICATION_TOKEN."
             exit 1
           fi
 
