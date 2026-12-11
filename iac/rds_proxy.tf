@@ -1,4 +1,6 @@
 resource "aws_security_group" "rds_proxy" {
+  #checkov:skip=CKV2_AWS_5: Security Group asociado a aws_db_proxy.cinemahub mediante vpc_security_group_ids.
+
   name        = "${var.project_name}-${local.env}-rds-proxy-sg"
   description = "Permite el acceso de las Lambdas al proxy de RDS"
   vpc_id      = aws_vpc.cinemahub.id
