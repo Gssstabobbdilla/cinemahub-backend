@@ -16,7 +16,15 @@
     @for (movie of movies(); track movie.id) {
       <div class="movie-card">
         @if (movie.posterUrl) {
-          <img [src]="movie.posterUrl" [alt]="movie.title" class="movie-poster" />
+          <img
+            [src]="movie.posterUrl"
+            [alt]="movie.title"
+            class="movie-poster"
+            width="300"
+            height="450"
+            loading="lazy"
+            decoding="async"
+          />
         } @else {
           <div class="movie-poster placeholder">🎬</div>
         }

@@ -2,7 +2,15 @@
   @if (movie(); as m) {
     <div class="movie-hero">
       @if (m.posterUrl) {
-        <img [src]="m.posterUrl" [alt]="m.title" class="poster" />
+        <img
+          [src]="m.posterUrl"
+          [alt]="m.title"
+          class="poster"
+          width="240"
+          height="360"
+          fetchpriority="high"
+          decoding="async"
+        />
       }
       <div class="info">
         <span class="badge">En Cartelera</span>

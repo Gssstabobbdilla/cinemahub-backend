@@ -1,6 +1,14 @@
 <a class="movie-card" [routerLink]="['/cartelera', movie().id]">
   @if (movie().posterUrl) {
-    <img [src]="movie().posterUrl" [alt]="movie().title" class="poster" />
+    <img
+      [src]="movie().posterUrl"
+      [alt]="movie().title"
+      class="poster"
+      width="180"
+      height="270"
+      loading="lazy"
+      decoding="async"
+    />
   } @else {
     <div class="poster placeholder">Sin imagen</div>
   }
