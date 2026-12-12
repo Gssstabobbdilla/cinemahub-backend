@@ -106,6 +106,7 @@ jobs:
 
       - name: Generar el plan de destrucción de producción
         run: |
+          mkdir -p "$RUNNER_TEMP/cinemahub-destroy-logs"
           terraform plan \
             -destroy \
             -input=false \
@@ -113,13 +114,13 @@ jobs:
             -lock-timeout=5m \
             -var-file=terraform.tfvars.example \
             -var="aws_region=${AWS_REGION}" \
-            -out=tfplan
+            -out=tfplan 2>&1 | tee "$RUNNER_TEMP/cinemahub-destroy-logs/plan.log"
           terraform show -json tfplan | jq '{resources_to_destroy: ([.resource_changes[] | select(.change.actions | index("delete"))] | length)}' >> "$GITHUB_STEP_SUMMARY"
           echo "El plan completo y el archivo tfplan no se publicaron como artefactos." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Destruir infraestructura de producción
         if: inputs.confirm_destroy == 'DESTRUIR'
-        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
+        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan 2>&1 | tee "$RUNNER_TEMP/cinemahub-destroy-logs/apply.log"
       - name: Informar que solo se generó el plan
         if: inputs.confirm_destroy == 'SOLO_PLAN'
         run: echo "El resumen del plan de destrucción quedó en el job summary. No se modificó AWS."
@@ -134,3 +135,12 @@ jobs:
             exit 1
           fi
           echo "El estado de Terraform está vacío."
+
+      - name: Guardar logs de Terraform
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-destroy-${{ inputs.confirm_destroy }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/cinemahub-destroy-logs/
+          if-no-files-found: ignore
+          retention-days: 7
