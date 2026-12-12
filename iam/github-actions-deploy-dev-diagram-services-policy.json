@@ -148,8 +148,8 @@
       "Action": "lambda:GetEventSourceMapping",
       "Resource": "*",
       "Condition": {
-        "ArnLike": {
-          "lambda:FunctionArn": "arn:aws:lambda:us-east-2:829999272931:function:cinemahub-dev-*"
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
         }
       }
     },

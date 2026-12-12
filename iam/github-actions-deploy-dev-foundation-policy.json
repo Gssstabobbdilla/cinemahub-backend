@@ -80,6 +80,7 @@
         "rds:CreateDBProxy",
         "rds:DeleteDBProxy",
         "rds:ModifyDBProxy",
+        "rds:ModifyDBProxyTargetGroup",
         "rds:RegisterDBProxyTargets",
         "rds:DeregisterDBProxyTargets",
         "rds:AddTagsToResource",

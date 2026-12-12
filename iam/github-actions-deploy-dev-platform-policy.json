@@ -192,19 +192,24 @@
       }
     },
     {
-      "Sid": "TerraformPassMonitoringAndFlowLogsRoles",
+      "Sid": "TerraformPassFlowLogsRole",
       "Effect": "Allow",
       "Action": "iam:PassRole",
-      "Resource": [
-        "arn:aws:iam::829999272931:role/cinemahub-dev-vpc-flow-logs-role",
-        "arn:aws:iam::829999272931:role/cinemahub-dev-rds-monitoring-role"
-      ],
+      "Resource": "arn:aws:iam::829999272931:role/cinemahub-dev-vpc-flow-logs-role",
       "Condition": {
         "StringEquals": {
-          "iam:PassedToService": [
-            "vpc-flow-logs.amazonaws.com",
-            "monitoring.rds.amazonaws.com"
-          ]
+          "iam:PassedToService": "vpc-flow-logs.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformPassRdsMonitoringRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::829999272931:role/cinemahub-dev-rds-monitoring-role",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "rds.amazonaws.com"
         }
       }
     },
