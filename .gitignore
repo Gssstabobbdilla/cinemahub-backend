@@ -1,5 +1,6 @@
 HELP.md
 target/
+.m2-cache/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -35,6 +36,10 @@ build/
 # Configuracion local del backend Terraform
 **/backend.hcl
 
+# Terraform saved plans can contain sensitive values and should stay local.
+/iac/tfplan*
+/iac/environments/*/tfplan*
+
 
 .terraform/
 **/.terraform/*
@@ -43,3 +48,7 @@ build/
 *.tfvars
 *.tfvars.json
 .terraform.tfstate.d/
+
+**/lambdas/
+API_CONTRACT.md
+result.xml

@@ -1,22 +1,35 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { from, switchMap } from 'rxjs';
 
-import { TokenStorageService } from '../services/token-storage.service';
+import { environment } from '../../../environments/environment';
+import { CognitoSessionService } from '../services/cognito-session.service';
 
-// El backend todavía no valida JWT (UserService.register guarda el password sin encriptar,
-// con un TODO pendiente de Spring Security — ver conversación previa del backend). Este
-// interceptor queda listo para cuando eso exista: hoy, si no hay token guardado, no agrega
-// el header y la request sigue exactamente igual que antes.
+// Adjunta el ID token de Cognito y deja que el interceptor renueve la sesión antes de cada
+// petición privada. Las rutas públicas siguen funcionando sin token.
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const tokenStorage = inject(TokenStorageService);
-  const token = tokenStorage.getToken();
+  if (isPublicRead(req)) return next(req);
 
-  if (!token) {
-    return next(req);
-  }
-
-  const authReq = req.clone({
-    setHeaders: { Authorization: `Bearer ${token}` }
-  });
-  return next(authReq);
+  const cognitoSession = inject(CognitoSessionService);
+  return from(cognitoSession.getIdToken()).pipe(
+    switchMap(token => next(token
+      ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+      : req))
+  );
 };
+
+function isPublicRead(req: Parameters<HttpInterceptorFn>[0]): boolean {
+  if (req.method !== 'GET') return false;
+
+  const origin = typeof window === 'undefined' ? 'https://localhost' : window.location.origin;
+  const apiPath = new URL(req.url, origin).pathname.replace(/\/$/, '');
+  const apiBasePath = new URL(environment.apiUrl, origin).pathname.replace(/\/$/, '');
+  if (!apiPath.startsWith(`${apiBasePath}/`)) return false;
+
+  const route = apiPath.slice(apiBasePath.length);
+  return route === '/movies'
+    || /^\/movies\/\d+$/.test(route)
+    || route === '/showtimes'
+    || /^\/showtimes\/\d+$/.test(route)
+    || /^\/showtimes\/\d+\/seats$/.test(route);
+}

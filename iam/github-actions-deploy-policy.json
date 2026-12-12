@@ -115,7 +115,8 @@
         "rds:ModifyDBSubnetGroup",
         "rds:DeleteDBSubnetGroup",
         "rds:AddTagsToResource",
-        "rds:RemoveTagsFromResource"
+        "rds:RemoveTagsFromResource",
+        "rds:CreateDBInstance"
       ],
       "Resource": "arn:aws:rds:us-east-2:829999272931:subgrp:cinemahub-dev-*"
     },
@@ -161,7 +162,8 @@
         "lambda:AddPermission",
         "lambda:RemovePermission",
         "lambda:GetPolicy",
-        "lambda:ListVersionsByFunction"
+        "lambda:ListVersionsByFunction",
+        "lambda:GetFunctionCodeSigningConfig"
       ],
       "Resource": "arn:aws:lambda:us-east-2:829999272931:function:cinemahub-dev-*"
     },
@@ -191,7 +193,8 @@
         "iam:GetRolePolicy",
         "iam:ListRoleTags",
         "iam:AttachRolePolicy",
-        "iam:DetachRolePolicy"
+        "iam:DetachRolePolicy",
+        "iam:ListInstanceProfilesForRole"
       ],
       "Resource": "arn:aws:iam::829999272931:role/cinemahub-dev-lambda-execution-role",
       "Condition": {
@@ -208,6 +211,28 @@
       "Condition": {
         "StringEquals": {
           "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformApiGatewayTagManagement",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:POST",
+        "apigateway:PUT",
+        "apigateway:DELETE"
+      ],
+      "Resource": "arn:aws:apigateway:us-east-2::/tags/*"
+    },
+    {
+      "Sid": "TerraformLambdaENIDelete",
+      "Effect": "Allow",
+      "Action": "ec2:DeleteNetworkInterface",
+      "Resource": "arn:aws:ec2:us-east-2:829999272931:network-interface/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
         }
       }
     }

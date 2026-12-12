@@ -56,7 +56,7 @@ public class OrderController {
     @ResponseStatus(HttpStatus.CREATED)
     public PaymentResponse registerPayment(@PathVariable Long id, @Valid @RequestBody RegisterPaymentRequest request) {
         return PaymentResponse.from(orderService.registerPayment(
-                id, request.paymentMethod(), request.transactionCode(), request.approved()));
+                id, request.paymentMethod()));
     }
 
     @PostMapping("/api/orders/{id}/cancel")

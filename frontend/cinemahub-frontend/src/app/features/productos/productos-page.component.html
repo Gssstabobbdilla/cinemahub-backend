@@ -21,7 +21,15 @@
         <div class="product-card">
           <div class="image-container">
             @if (product.imageUrl) {
-              <img [src]="product.imageUrl" [alt]="product.name" class="product-image" />
+              <img
+                [src]="product.imageUrl"
+                [alt]="product.name"
+                class="product-image"
+                width="480"
+                height="360"
+                loading="lazy"
+                decoding="async"
+              />
             } @else {
               <div class="product-image placeholder">🍿</div>
             }
@@ -103,17 +111,24 @@
         @if (!editingProduct()) {
           <div class="form-group">
             <label>Categoría</label>
-            <select (change)="onCategoryChange($event)">
+            <select [value]="formCategoryId() ?? ''" [disabled]="categories().length === 0" (change)="onCategoryChange($event)">
+              @if (categories().length === 0) {
+                <option value="">No hay categorías; crea una</option>
+              } @else {
+                <option value="">Selecciona una categoría…</option>
+              }
               @for (category of categories(); track category.id) {
                 <option [value]="category.id">{{ category.name }}</option>
               }
             </select>
+            <button type="button" class="btn-subtle" (click)="openCategoryForm()">+ Nueva categoría</button>
           </div>
         }
 
         <div class="form-group">
           <label>URL de Imagen</label>
-          <input type="text" [value]="formImageUrl()" (input)="onImageUrlChange($event)" placeholder="https://…" />
+          <input type="url" [value]="formImageUrl()" (input)="onImageUrlChange($event)" placeholder="https://…" />
+          <small>Usa una URL HTTPS pública a un archivo de imagen. CinemaHub guardará el enlace, no subirá el archivo.</small>
         </div>
 
         @if (editingProduct()) {
@@ -127,6 +142,25 @@
           <button type="button" class="btn-subtle" (click)="closeForm()">Cancelar</button>
           <button type="button" class="btn-primary" [disabled]="saving()" (click)="save()">
             {{ saving() ? 'Guardando…' : 'Guardar Cambios' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (showCategoryForm()) {
+    <div class="modal-overlay" (click)="cancelCategoryForm()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <h3>Nueva categoría</h3>
+        @if (error()) { <div class="error-banner">{{ error() }}</div> }
+        <div class="form-group">
+          <label>Nombre</label>
+          <input type="text" maxlength="100" [value]="newCategoryName()" (input)="onCategoryNameChange($event)" placeholder="Ej. Bebidas" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-subtle" (click)="cancelCategoryForm()">Cancelar</button>
+          <button type="button" class="btn-primary" [disabled]="savingCategory()" (click)="saveCategory()">
+            {{ savingCategory() ? 'Guardando…' : 'Guardar categoría' }}
           </button>
         </div>
       </div>

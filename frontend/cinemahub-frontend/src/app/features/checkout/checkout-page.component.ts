@@ -161,18 +161,15 @@ export class CheckoutPageComponent implements OnInit {
     this.paying.set(true);
     this.error.set(null);
 
-    // approved: true es un pago simulado (ver TODO en RegisterPaymentRequest del backend);
-    // cuando se integre una pasarela real, este valor lo determina esa respuesta.
     this.orderService
-      .registerPayment(order.id, {
-        paymentMethod: this.paymentMethod(),
-        transactionCode: `SIM-${Date.now()}`,
-        approved: true
-      })
+      .registerPayment(order.id, { paymentMethod: this.paymentMethod() })
       .subscribe({
-        next: () => {
+        next: payment => {
           this.refreshOrder();
-          this.paid.set(true);
+          this.paid.set(payment.status === 'APPROVED');
+          if (payment.status === 'REJECTED') {
+            this.error.set('El pago simulado fue rechazado. Puedes intentarlo nuevamente.');
+          }
           this.paying.set(false);
         },
         error: (err: AppError) => {

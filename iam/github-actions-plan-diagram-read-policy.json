@@ -1,0 +1,146 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TerraformFrontendReadGaps",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:ListOriginAccessControls",
+        "cloudfront:ListFunctions",
+        "s3:GetBucketLocation",
+        "s3:GetBucketTagging",
+        "s3:GetBucketPolicyStatus"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": ["us-east-1", "us-east-2"]
+        }
+      }
+    },
+    {
+      "Sid": "TerraformCognitoRead",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:DescribeUserPool",
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:DescribeUserPoolDomain",
+        "cognito-idp:DescribeResourceServer",
+        "cognito-idp:ListTagsForResource",
+        "cognito-idp:GetUserPoolMfaConfig",
+        "cognito-idp:GetGroup",
+        "cognito-idp:ListGroups"
+      ],
+      "Resource": "arn:aws:cognito-idp:us-east-2:829999272931:userpool/us-east-2_*"
+    },
+    {
+      "Sid": "TerraformSnsSqsSesRead",
+      "Effect": "Allow",
+      "Action": [
+        "sns:GetTopicAttributes",
+        "sns:GetSubscriptionAttributes",
+        "sns:ListSubscriptionsByTopic",
+        "sns:ListTagsForResource",
+        "sqs:GetQueueAttributes",
+        "sqs:GetQueueUrl",
+        "sqs:ListQueueTags",
+        "ses:GetEmailIdentity",
+        "ses:GetEmailIdentityPolicies",
+        "ses:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:sns:us-east-2:829999272931:cinemahub-dev-*",
+        "arn:aws:sqs:us-east-2:829999272931:cinemahub-dev-*",
+        "arn:aws:ses:us-east-2:829999272931:identity/*"
+      ]
+    },
+    {
+      "Sid": "TerraformLambdaEventSourceRead",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetEventSourceMapping",
+        "lambda:ListTags"
+      ],
+      "Resource": "arn:aws:lambda:us-east-2:829999272931:event-source-mapping:*"
+    },
+    {
+      "Sid": "TerraformLambdaEventSourceReadForRefresh",
+      "Effect": "Allow",
+      "Action": "lambda:GetEventSourceMapping",
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:us-east-2:829999272931:function:cinemahub-dev-*"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformListLambdaEventSourceMappings",
+      "Effect": "Allow",
+      "Action": "lambda:ListEventSourceMappings",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformFrontendBucketStateRead",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketAcl",
+        "s3:GetBucketCors",
+        "s3:GetBucketWebsite",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetBucketRequestPayment",
+        "s3:GetBucketLogging",
+        "s3:GetBucketLocation",
+        "s3:GetBucketTagging",
+        "s3:GetBucketPolicy",
+        "s3:GetBucketVersioning",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:GetBucketOwnershipControls",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:GetBucketObjectLockConfiguration"
+      ],
+      "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
+    },
+    {
+      "Sid": "TerraformCloudWatchAlarmRead",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:ListTagsForResource",
+        "logs:DescribeMetricFilters",
+        "ses:GetIdentityVerificationAttributes",
+        "ses:GetIdentityDkimAttributes",
+        "ses:ListIdentities"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformLambdaLogGroupTagsRead",
+      "Effect": "Allow",
+      "Action": "logs:ListTagsForResource",
+      "Resource": [
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/lambda/cinemahub-dev-*",
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/lambda/cinemahub-dev-*:*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    }
+  ]
+}

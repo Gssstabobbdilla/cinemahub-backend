@@ -1,259 +1,81 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
 import { describe, beforeEach, it, expect, vi } from 'vitest';
 
-import { Membership } from '../../core/models/membership.model';
-import { Notification } from '../../core/models/notification.model';
-import { Reservation, ReservationSeat } from '../../core/models/reservation.model';
-import { User } from '../../core/models/security.model';
-
-import { CurrentUserService } from '../../core/services/current-user.service';
-import { MembershipService } from '../../core/services/membership.service';
-import { NotificationService } from '../../core/services/notification.service';
+import { CurrentUserService, CurrentUserSession } from '../../core/services/current-user.service';
 import { ReservationService } from '../../core/services/reservation.service';
-import { UserService } from '../../core/services/user.service';
-
+import { AuthService } from '../../core/services/auth.service';
+import { Router } from '@angular/router';
 import { CuentaPageComponent } from './cuenta-page.component';
-
-import { Payment } from '../../core/models/order.model';
-import { PaymentService } from '../../core/services/payment.service';
 
 describe('CuentaPageComponent', () => {
   let fixture: ComponentFixture<CuentaPageComponent>;
+  let session: CurrentUserSession | null;
+  let reservationService: { findByUser: ReturnType<typeof vi.fn>; findSeats: ReturnType<typeof vi.fn> };
+  let authService: { logout: ReturnType<typeof vi.fn> };
+  let router: { navigate: ReturnType<typeof vi.fn> };
 
-  let userServiceSpy: {
-    findById: ReturnType<typeof vi.fn>;
-    updateProfile: ReturnType<typeof vi.fn>;
-  };
-  let reservationServiceSpy: {
-    findByUser: ReturnType<typeof vi.fn>;
-    findSeats: ReturnType<typeof vi.fn>;
-  };
-  let membershipServiceSpy: {
-    findByUser: ReturnType<typeof vi.fn>;
-    createForUser: ReturnType<typeof vi.fn>;
-    findHistory: ReturnType<typeof vi.fn>;
-  };
-  let notificationServiceSpy: {
-    findByUser: ReturnType<typeof vi.fn>;
-    findUnread: ReturnType<typeof vi.fn>;
-    markAsRead: ReturnType<typeof vi.fn>;
-    markAllAsRead: ReturnType<typeof vi.fn>;
-  };
-  let currentUserServiceSpy: {
-    userId: ReturnType<typeof vi.fn>;
-  };
-  let paymentServiceSpy: {
-    findByUser: ReturnType<typeof vi.fn>;
-  };
-
-  const user: User = {
-    id: 1,
-    firstName: 'Ana',
-    lastName: 'Test',
-    email: 'ana@cinemahub.local',
-    phone: null,
-    birthDate: null,
-    status: 'ACTIVE',
-    createdAt: 'x'
-  };
-
-  const reservation: Reservation = {
+  const reservations = [{
     id: 50,
     userId: 1,
-    status: 'CONFIRMED',
-    expiresAt: 'x',
-    createdAt: 'x'
-  };
-
-  const membership: Membership = { id: 10, userId: 1, level: 'BASIC', points: 0 };
-
-  const notification: Notification = {
-    id: 3,
-    userId: 1,
-    title: 'Hola',
-    message: null,
-    read: false,
-    createdAt: 'x'
-  };
+    status: 'CONFIRMED' as const,
+    expiresAt: '2026-11-28T10:00:00Z',
+    createdAt: '2026-11-28T09:00:00Z'
+  }];
 
   beforeEach(() => {
-    userServiceSpy = { findById: vi.fn(), updateProfile: vi.fn() };
-    reservationServiceSpy = { findByUser: vi.fn(), findSeats: vi.fn() };
-    membershipServiceSpy = { findByUser: vi.fn(), createForUser: vi.fn(), findHistory: vi.fn() };
-    paymentServiceSpy = { findByUser: vi.fn() };
-    paymentServiceSpy.findByUser.mockReturnValue(of([]));
-    notificationServiceSpy = {
-      findByUser: vi.fn(),
-      findUnread: vi.fn(),
-      markAsRead: vi.fn(),
-      markAllAsRead: vi.fn()
-    };
-    currentUserServiceSpy = { userId: vi.fn() };
+    session = { userId: 1, firstName: 'Ana', lastName: 'Test', email: 'ana@example.com', roles: ['ROLE_USER'] };
+    reservationService = { findByUser: vi.fn().mockReturnValue(of(reservations)), findSeats: vi.fn().mockReturnValue(of([])) };
+    authService = { logout: vi.fn() };
+    router = { navigate: vi.fn() };
 
     TestBed.configureTestingModule({
       imports: [CuentaPageComponent],
       providers: [
-        { provide: UserService, useValue: userServiceSpy },
-        { provide: ReservationService, useValue: reservationServiceSpy },
-        { provide: MembershipService, useValue: membershipServiceSpy },
-        { provide: NotificationService, useValue: notificationServiceSpy },
-        { provide: CurrentUserService, useValue: currentUserServiceSpy },
-        { provide: PaymentService, useValue: paymentServiceSpy },
+        { provide: CurrentUserService, useValue: { session: () => session, userId: () => session?.userId ?? null } },
+        { provide: ReservationService, useValue: reservationService },
+        { provide: AuthService, useValue: authService },
+        { provide: Router, useValue: router }
       ]
     });
 
     fixture = TestBed.createComponent(CuentaPageComponent);
   });
 
-  it('ngOnInit carga perfil, reservas, membresía y notificaciones usando el userId de la sesión', () => {
-    currentUserServiceSpy.userId.mockReturnValue(1);
-    userServiceSpy.findById.mockReturnValue(of(user));
-    reservationServiceSpy.findByUser.mockReturnValue(of([reservation]));
-    membershipServiceSpy.findByUser.mockReturnValue(of(membership));
-    notificationServiceSpy.findByUser.mockReturnValue(of([notification]));
-
-    fixture.detectChanges(); // dispara ngOnInit
-
-    expect(userServiceSpy.findById).toHaveBeenCalledWith(1);
-    expect(fixture.componentInstance.user()).toEqual(user);
-    expect(fixture.componentInstance.reservations()).toEqual([reservation]);
-    expect(fixture.componentInstance.membership()).toEqual(membership);
-    expect(fixture.componentInstance.notifications()).toEqual([notification]);
-  });
-
-  it('ngOnInit no hace ninguna llamada si CurrentUserService no tiene userId (caso defensivo)', () => {
-    currentUserServiceSpy.userId.mockReturnValue(null);
-
+  it('muestra el perfil de la sesión y carga las reservas del usuario', () => {
     fixture.detectChanges();
 
-    expect(userServiceSpy.findById).not.toHaveBeenCalled();
-  });
-
-  it('si el usuario no tiene membresía (404), setea membershipNotFound', () => {
-    currentUserServiceSpy.userId.mockReturnValue(1);
-    userServiceSpy.findById.mockReturnValue(of(user));
-    reservationServiceSpy.findByUser.mockReturnValue(of([]));
-    membershipServiceSpy.findByUser.mockReturnValue(
-      throwError(() => ({ status: 404, message: 'no tiene' }))
-    );
-    notificationServiceSpy.findByUser.mockReturnValue(of([]));
-
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.membership()).toBeNull();
-    expect(fixture.componentInstance.membershipNotFound()).toBe(true);
-  });
-
-  it('createMembership crea la membresía usando el userId de la sesión', () => {
-    currentUserServiceSpy.userId.mockReturnValue(1);
-    
-    // Agrega esto para que ngOnInit no falle al cargar la cuenta inicial
-    userServiceSpy.findById.mockReturnValue(of(user));
-    reservationServiceSpy.findByUser.mockReturnValue(of([]));
-    membershipServiceSpy.findByUser.mockReturnValue(of(membership));
-    notificationServiceSpy.findByUser.mockReturnValue(of([]));
-
-    membershipServiceSpy.createForUser.mockReturnValue(of(membership));
-
-    fixture.detectChanges(); 
-    fixture.componentInstance.createMembership();
-
-    expect(membershipServiceSpy.createForUser).toHaveBeenCalledWith(1);
-    expect(fixture.componentInstance.membership()).toEqual(membership);
-    expect(fixture.componentInstance.membershipNotFound()).toBe(false);
-  });
-
-  it('toggleReservationSeats carga los asientos la primera vez y los cachea después', () => {
-    currentUserServiceSpy.userId.mockReturnValue(1);
-    userServiceSpy.findById.mockReturnValue(of(user));
-    reservationServiceSpy.findByUser.mockReturnValue(of([]));
-    membershipServiceSpy.findByUser.mockReturnValue(of(membership));
-    notificationServiceSpy.findByUser.mockReturnValue(of([]));
-
-    const seats: ReservationSeat[] = [{ seatId: 1, rowLabel: 'A', seatNumber: 1, price: 25 }];
-    reservationServiceSpy.findSeats.mockReturnValue(of(seats));
-
-    fixture.detectChanges();
-    fixture.componentInstance.toggleReservationSeats(50);
-
-    expect(reservationServiceSpy.findSeats).toHaveBeenCalledWith(50);
-    expect(fixture.componentInstance.getSeatsFor(50)).toEqual(seats);
-
-    fixture.componentInstance.toggleReservationSeats(50);
-    expect(fixture.componentInstance.expandedReservationId()).toBeNull();
-
-    fixture.componentInstance.toggleReservationSeats(50);
-    expect(reservationServiceSpy.findSeats).toHaveBeenCalledTimes(1);
-  });
-
-  it('markAsRead actualiza esa notificación en la lista sin recargar todo', () => {
-    currentUserServiceSpy.userId.mockReturnValue(1);
-    userServiceSpy.findById.mockReturnValue(of(user));
-    reservationServiceSpy.findByUser.mockReturnValue(of([]));
-    membershipServiceSpy.findByUser.mockReturnValue(of(membership));
-    notificationServiceSpy.findByUser.mockReturnValue(of([]));
-
-    fixture.detectChanges();
-    fixture.componentInstance.notifications.set([notification]);
-
-    const updated = { ...notification, read: true };
-    notificationServiceSpy.markAsRead.mockReturnValue(of(updated));
-
-    fixture.componentInstance.markAsRead(3);
-
-    expect(fixture.componentInstance.notifications()).toEqual([updated]);
-  });
-
-  it('saveProfile guarda los cambios usando el userId de la sesión y sale del modo edición', () => {
-    currentUserServiceSpy.userId.mockReturnValue(1);
-    userServiceSpy.findById.mockReturnValue(of(user));
-    reservationServiceSpy.findByUser.mockReturnValue(of([]));
-    membershipServiceSpy.findByUser.mockReturnValue(of(membership));
-    notificationServiceSpy.findByUser.mockReturnValue(of([]));
-
-    fixture.detectChanges();
-
-    fixture.componentInstance.profileFirstName.set('Ana');
-    fixture.componentInstance.profileLastName.set('Editada');
-    fixture.componentInstance.profilePhone.set('999999999');
-    fixture.componentInstance.editingProfile.set(true);
-
-    const updated = { ...user, lastName: 'Editada', phone: '999999999' };
-    userServiceSpy.updateProfile.mockReturnValue(of(updated));
-
-    fixture.componentInstance.saveProfile();
-
-    expect(userServiceSpy.updateProfile).toHaveBeenCalledWith(1, {
-      firstName: 'Ana',
-      lastName: 'Editada',
-      phone: '999999999'
+    expect(fixture.componentInstance.user()).toMatchObject({
+      id: 1, firstName: 'Ana', lastName: 'Test', email: 'ana@example.com', status: 'ACTIVE'
     });
-    expect(fixture.componentInstance.user()).toEqual(updated);
-    expect(fixture.componentInstance.editingProfile()).toBe(false);
+    expect(fixture.componentInstance.reservations()).toEqual(reservations);
+    expect(reservationService.findByUser).toHaveBeenCalledWith(1);
   });
 
-  it('ngOnInit carga también el historial de pagos usando el userId de la sesión', () => {
-    currentUserServiceSpy.userId.mockReturnValue(1);
-    userServiceSpy.findById.mockReturnValue(of(user));
-    reservationServiceSpy.findByUser.mockReturnValue(of([]));
-    membershipServiceSpy.findByUser.mockReturnValue(of(membership));
-    notificationServiceSpy.findByUser.mockReturnValue(of([]));
-
-    const payment: Payment = {
-      id: 1,
-      orderId: 5,
-      paymentMethod: 'CARD',
-      transactionCode: 'TX-1',
-      amount: 25,
-      status: 'APPROVED',
-      paidAt: '2026-08-14T10:20:00-05:00'
-    };
-    paymentServiceSpy.findByUser.mockReturnValue(of([payment]));
-
+  it('muestra un mensaje claro si no hay una sesión disponible', () => {
+    session = null;
     fixture.detectChanges();
 
-    expect(paymentServiceSpy.findByUser).toHaveBeenCalledWith(1);
-    expect(fixture.componentInstance.payments()).toEqual([payment]);
+    expect(fixture.componentInstance.user()).toBeNull();
+    expect(fixture.componentInstance.error()).toContain('No encontramos los datos de tu sesión');
+    expect(reservationService.findByUser).not.toHaveBeenCalled();
+  });
+
+  it('carga y cachea los asientos al expandir una reserva', () => {
+    fixture.detectChanges();
+
+    fixture.componentInstance.toggleReservationSeats(50);
+    fixture.componentInstance.toggleReservationSeats(50);
+    fixture.componentInstance.toggleReservationSeats(50);
+
+    expect(reservationService.findSeats).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.getSeatsFor(50)).toEqual([]);
+  });
+
+  it('cierra la sesión y navega al login', () => {
+    fixture.componentInstance.logout();
+
+    expect(authService.logout).toHaveBeenCalledOnce();
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 });

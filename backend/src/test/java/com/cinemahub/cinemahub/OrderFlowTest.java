@@ -133,7 +133,7 @@ class OrderFlowTest {
     void approvedPaymentMarksOrderPaidAndConfirmsReservation() {
         Order order = orderService.createFromReservation(reservation.getId());
 
-        Payment payment = orderService.registerPayment(order.getId(), "CARD", "TX-TEST-001", true);
+        Payment payment = orderService.registerPayment(order.getId(), "CARD");
 
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.APPROVED);
         assertThat(orderService.findById(order.getId()).getStatus()).isEqualTo(OrderStatus.PAID);

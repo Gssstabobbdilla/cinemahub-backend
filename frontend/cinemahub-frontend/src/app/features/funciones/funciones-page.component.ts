@@ -56,10 +56,14 @@ export class FuncionesPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.movieService.findAll().subscribe({
-      next: movies => this.movies.set(movies)
+      next: movies => this.movies.set(movies),
+      error: (err: AppError) => this.error.set(err.message)
     });
     this.cinemaService.findAll().subscribe({
-      next: cinemas => this.cinemas.set(cinemas)
+      next: cinemas => this.cinemas.set(cinemas),
+      error: (err: AppError) => this.error.set(err.status === 401 || err.status === 403
+        ? 'No se pudieron cargar los cines. Cierra sesión e inicia de nuevo para renovar el acceso de administrador.'
+        : err.message)
     });
   }
 
@@ -82,7 +86,8 @@ export class FuncionesPageComponent implements OnInit {
 
     if (cinemaId) {
       this.roomService.findByCinema(cinemaId).subscribe({
-        next: rooms => this.rooms.set(rooms)
+        next: rooms => this.rooms.set(rooms),
+        error: (err: AppError) => this.error.set(err.message)
       });
     }
   }
@@ -198,7 +203,10 @@ export class FuncionesPageComponent implements OnInit {
         next: rooms => {
           this.formRooms.set(rooms);
           this.formRoomId.set(rooms[0]?.id ?? null);
-        }
+        },
+        error: (err: AppError) => this.error.set(err.status === 401 || err.status === 403
+          ? 'No se pudieron cargar las salas. Renueva tu sesión de administrador e inténtalo otra vez.'
+          : err.message)
       });
     }
   }

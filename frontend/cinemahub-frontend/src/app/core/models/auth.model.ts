@@ -4,7 +4,7 @@ export interface LoginRequest {
 }
 
 export interface AuthResponse {
-  token: string;
+  token?: string;
   userId: number;
   firstName: string;
   lastName: string;

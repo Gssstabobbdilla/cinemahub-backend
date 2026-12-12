@@ -36,12 +36,14 @@ export interface Movie {
   status: MovieStatus;
 }
 
-// Coincide con MovieService.create(title, duration, classificationId) del backend:
-// synopsis/releaseDate/posterUrl/trailerUrl no se pueden setear en la creación todavía.
 export interface CreateMovieRequest {
   title: string;
   duration: number;
   classificationId: number;
+  synopsis?: string;
+  releaseDate?: string;
+  posterUrl?: string;
+  trailerUrl?: string;
 }
 
 export interface ChangeMovieStatusRequest {

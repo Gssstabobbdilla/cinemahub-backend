@@ -6,9 +6,15 @@
 
     <nav class="links links--desktop">
       @for (item of navItems; track item.path) {
-        <a [routerLink]="item.path" routerLinkActive="active" class="links__item">
-          {{ item.label }}
-        </a>
+        @if (item.adminOnly && !currentUser.isAdmin()) {
+          <span class="links__item links__item--locked" aria-disabled="true" title="Solo para administradores">
+            🔒 {{ item.label }}
+          </span>
+        } @else {
+          <a [routerLink]="item.path" routerLinkActive="active" class="links__item">
+            {{ item.label }}
+          </a>
+        }
       }
     </nav>
 
@@ -30,14 +36,20 @@
     <nav class="links links--mobile">
     
       @for (item of navItems; track item.path) {
-        <a
-          [routerLink]="item.path"
-          routerLinkActive="active"
-          class="links__item"
-          (click)="closeMobileMenu()"
-        >
-          {{ item.label }}
-        </a>
+        @if (item.adminOnly && !currentUser.isAdmin()) {
+          <span class="links__item links__item--locked" aria-disabled="true" title="Solo para administradores">
+            🔒 {{ item.label }}
+          </span>
+        } @else {
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            class="links__item"
+            (click)="closeMobileMenu()"
+          >
+            {{ item.label }}
+          </a>
+        }
       }
     </nav>
   }

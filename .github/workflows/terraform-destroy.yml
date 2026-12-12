@@ -1,4 +1,4 @@
-﻿name: Terraform Destroy - Dev
+name: Terraform Destroy - Dev
 
 run-name: Terraform Destroy - Dev by ${{ github.actor }}
 
@@ -6,11 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       confirm_destroy:
-        description: "Selecciona DESTROY para eliminar la infraestructura"
+        description: "PLAN_ONLY revisa el plan; DESTROY elimina la infraestructura"
         required: true
         type: choice
         options:
           - NO
+          - PLAN_ONLY
           - DESTROY
         default: NO
 
@@ -25,14 +26,16 @@ concurrency:
 jobs:
   terraform-destroy:
     name: Terraform Destroy - Dev
-    if: github.ref == 'refs/heads/development' && inputs.confirm_destroy == 'DESTROY'
+    if: >-
+      github.ref == 'refs/heads/development' &&
+      (inputs.confirm_destroy == 'DESTROY' || inputs.confirm_destroy == 'PLAN_ONLY')
     runs-on: ubuntu-latest
     environment: dev
 
     defaults:
       run:
         shell: bash
-        working-directory: ./iac
+        working-directory: ./iac/environments/dev
 
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
@@ -45,6 +48,26 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Build Java Lambda package
+        working-directory: ./backend
+        run: |
+          for attempt in 1 2 3; do
+            if bash ./mvnw -B -Paws-lambda -DskipTests clean package; then
+              exit 0
+            fi
+            echo "Maven build failed on attempt ${attempt}/3; retrying in 10 seconds..."
+            sleep 10
+          done
+          exit 1
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v4
@@ -63,7 +86,7 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Check Terraform formatting
-        run: terraform fmt -check -recursive .
+        run: terraform fmt -check -recursive ../..
 
       - name: Initialize Terraform backend
         run: |
@@ -85,12 +108,24 @@ jobs:
             -input=false \
             -no-color \
             -lock-timeout=5m \
-            -var-file=dev.tfvars.example \
+            -var-file=terraform.tfvars.example \
             -out=tfplan
 
       - name: Destroy infrastructure
+        if: inputs.confirm_destroy == 'DESTROY'
         run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
 
+      - name: Report plan-only completion
+        if: inputs.confirm_destroy == 'PLAN_ONLY'
+        run: echo "Destroy plan completed. No AWS resources were changed."
+
       - name: Verify Terraform state is empty
+        if: inputs.confirm_destroy == 'DESTROY'
         run: |
-          terraform state list
+          remaining_resources="$(terraform state list)"
+          if [[ -n "$remaining_resources" ]]; then
+            echo "Terraform state still contains resources after destroy:"
+            echo "$remaining_resources"
+            exit 1
+          fi
+          echo "Terraform state is empty."

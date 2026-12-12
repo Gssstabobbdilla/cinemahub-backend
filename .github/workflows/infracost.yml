@@ -1,0 +1,80 @@
+name: Infracost
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - "iac/**"
+      - ".github/workflows/infracost.yml"
+  pull_request:
+    branches:
+      - development
+    paths:
+      - "iac/**"
+      - ".github/workflows/infracost.yml"
+  workflow_dispatch:
+
+jobs:
+  pull-request-cost-diff:
+    name: Estimate cost change
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-latest
+    container: ghcr.io/infracost/ci:2
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Verificar token de Infracost
+        run: |
+          if [ -z "${INFRACOST_CLI_AUTHENTICATION_TOKEN}" ]; then
+            echo "Falta el secreto del repositorio INFRACOST_CLI_AUTHENTICATION_TOKEN."
+            exit 1
+          fi
+
+      - name: Checkout pull request base
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Checkout pull request head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+
+      - name: Compare Terraform costs
+        run: infracost-ci diff --base-path base/iac --head-path head/iac
+
+  baseline:
+    name: Refresh development cost baseline
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    container: ghcr.io/infracost/ci:2
+    permissions:
+      contents: read
+    env:
+      INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+
+    steps:
+      - name: Verificar token de Infracost
+        run: |
+          if [ -z "${INFRACOST_CLI_AUTHENTICATION_TOKEN}" ]; then
+            echo "Falta el secreto del repositorio INFRACOST_CLI_AUTHENTICATION_TOKEN."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Scan development infrastructure
+        run: infracost-ci scan --path ./iac

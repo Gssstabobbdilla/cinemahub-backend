@@ -15,33 +15,11 @@
     <section class="panel">
       <header class="panel__header">Perfil</header>
       <div class="panel__body">
-        @if (!editingProfile()) {
-          <div class="profile-content">
-            <p class="profile-name">{{ u.firstName }} {{ u.lastName }}</p>
-            <p class="meta">{{ u.email }}</p>
-            <p class="meta">Teléfono: {{ u.phone || 'sin registrar' }}</p>
-            <span class="status-tag" [class.status-active]="u.status === 'ACTIVE'">{{ u.status }}</span>
-            <button type="button" class="btn-secondary" (click)="startEditProfile()">Editar perfil</button>
-          </div>
-        } @else {
-          <div class="profile-form">
-            <label>
-              Nombre
-              <input type="text" [value]="profileFirstName()" (input)="onFirstNameChange($event)" />
-            </label>
-            <label>
-              Apellido
-              <input type="text" [value]="profileLastName()" (input)="onLastNameChange($event)" />
-            </label>
-            <label>
-              Teléfono
-              <input type="text" [value]="profilePhone()" (input)="onPhoneChange($event)" />
-            </label>
-            <button type="button" class="btn-primary" [disabled]="savingProfile()" (click)="saveProfile()">
-              {{ savingProfile() ? 'Guardando…' : 'Guardar cambios' }}
-            </button>
-          </div>
-        }
+        <div class="profile-content">
+          <p class="profile-name">{{ u.firstName }} {{ u.lastName }}</p>
+          <p class="meta">{{ u.email }}</p>
+          <span class="status-tag status-active">Cuenta activa</span>
+        </div>
       </div>
     </section>
 
@@ -76,92 +54,10 @@
       </div>
     </section>
 
-    <section class="payments">
-      <h3>Historial de pagos</h3>
-
-      @if (payments().length === 0) {
-        <p>Todavía no tenés pagos registrados.</p>
-      } @else {
-        <ul class="payment-list">
-          @for (p of payments(); track p.id) {
-            <li class="payment-item">
-              <span class="payment-method">{{ p.paymentMethod }}</span>
-              <span class="payment-amount">S/ {{ p.amount }}</span>
-              <span class="status-tag" [class]="'status-' + p.status.toLowerCase()">{{ p.status }}</span>
-              <span class="payment-date">{{ p.paidAt || 'Pendiente' }}</span>
-            </li>
-          }
-        </ul>
-      }
-    </section>
-
     <section class="panel">
-      <header class="panel__header">Membresía</header>
+      <header class="panel__header">Más opciones</header>
       <div class="panel__body">
-        @if (membership(); as m) {
-          <div class="membership-summary" [class]="'tier-' + m.level.toLowerCase()">
-            <span class="membership-level">{{ m.level }}</span>
-            <span class="membership-points">{{ m.points }} pts</span>
-          </div>
-
-          <button type="button" class="btn-secondary" (click)="toggleMembershipHistory()">
-            {{ showMembershipHistory() ? 'Ocultar historial' : 'Ver historial de puntos' }}
-          </button>
-
-          @if (showMembershipHistory()) {
-            <ul class="history-list">
-              @for (h of membershipHistory(); track h.id) {
-                <li>
-                  <span class="history-points" [class.negative]="h.points < 0">
-                    {{ h.points > 0 ? '+' : '' }}{{ h.points }}
-                  </span>
-                  <span class="history-reason">{{ h.reason || 'sin motivo' }}</span>
-                  <span class="history-date">{{ h.createdAt }}</span>
-                </li>
-              } @empty {
-                <li class="history-empty">Sin movimientos todavía.</li>
-              }
-            </ul>
-          }
-        } @else if (membershipNotFound()) {
-          <p class="empty">Todavía no tenés membresía.</p>
-          <button type="button" class="btn-primary" [disabled]="creatingMembership()" (click)="createMembership()">
-            {{ creatingMembership() ? 'Creando…' : 'Crear membresía' }}
-          </button>
-        }
-      </div>
-    </section>
-
-    <section class="panel">
-      <header class="panel__header">Notificaciones</header>
-      <div class="panel__body">
-        <div class="notifications-toolbar">
-          <label class="checkbox-label">
-            <input type="checkbox" [checked]="showOnlyUnread()" (change)="toggleUnreadOnly()" />
-            Solo no leídas
-          </label>
-          <button type="button" class="btn-link" (click)="markAllAsRead()">Marcar todas como leídas</button>
-        </div>
-
-        @if (notifications().length === 0) {
-          <p class="empty">No hay notificaciones.</p>
-        } @else {
-          <ul class="notification-list">
-            @for (n of notifications(); track n.id) {
-              <li class="notification-item" [class.unread]="!n.read">
-                <div class="notification-item__body">
-                  <strong>{{ n.title }}</strong>
-                  @if (n.message) {
-                    <p>{{ n.message }}</p>
-                  }
-                </div>
-                @if (!n.read) {
-                  <button type="button" class="btn-link" (click)="markAsRead(n.id)">Marcar como leída</button>
-                }
-              </li>
-            }
-          </ul>
-        }
+        <p class="empty">El historial de pagos, la membresía y las notificaciones estarán disponibles cuando conectemos esas funciones al API.</p>
       </div>
     </section>
   }
