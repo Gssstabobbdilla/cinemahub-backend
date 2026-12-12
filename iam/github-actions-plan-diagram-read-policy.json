@@ -20,6 +20,12 @@
       }
     },
     {
+      "Sid": "TerraformCloudFrontSecurityHeadersPolicyRead",
+      "Effect": "Allow",
+      "Action": "cloudfront:GetResponseHeadersPolicy",
+      "Resource": "arn:aws:cloudfront::*:response-headers-policy/67f7725c-6f97-4210-82d7-5512b31e9d03"
+    },
+    {
       "Sid": "TerraformCognitoRead",
       "Effect": "Allow",
       "Action": [

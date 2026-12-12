@@ -1,4 +1,6 @@
 locals {
+  operations_alerts_topic_name = "${var.project_name}-${local.env}-operations-alerts"
+
   lambda_function_names = merge(
     {
       "agregar-producto-orden"     = "${var.project_name}-${local.env}-agregar-producto-orden"
@@ -27,7 +29,7 @@ locals {
 resource "aws_cloudwatch_log_group" "lambda" {
   for_each          = local.lambda_function_names
   name              = "/aws/lambda/${each.value}"
-  retention_in_days = 90
+  retention_in_days = 365
   kms_key_id        = aws_kms_key.logs_cmk.arn
 
   tags = merge(local.common_tags, {
@@ -119,12 +121,19 @@ resource "aws_iam_role_policy" "notifications_access" {
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = "${aws_cloudwatch_log_group.lambda["notificaciones"].arn}:*"
+      },
+      {
+        Sid      = "WriteNotificationTraces"
+        Effect   = "Allow"
+        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+        Resource = "*"
       }
     ]
   })
 }
 
 resource "aws_lambda_function" "notificaciones" {
+  #checkov:skip=CKV_AWS_116:The reservation_notifications SQS queue retries and sends exhausted messages to lambda_dlq via redrive_policy.
   function_name    = "${var.project_name}-${local.env}-notificaciones"
   role             = aws_iam_role.notifications.arn
   handler          = "com.cinemahub.cinemahub.lambda.notification.NotificarReservaHandler::handleRequest"
@@ -134,6 +143,10 @@ resource "aws_lambda_function" "notificaciones" {
   memory_size      = 512
   timeout          = 30
   kms_key_arn      = aws_kms_key.logs_cmk.arn
+
+  tracing_config {
+    mode = "Active"
+  }
 
   environment {
     variables = {
@@ -204,8 +217,9 @@ resource "aws_ses_domain_identity_verification" "notifications" {
 }
 
 resource "aws_sns_topic" "operations_alerts" {
-  name = "${var.project_name}-${local.env}-operations-alerts"
-  tags = local.common_tags
+  name              = local.operations_alerts_topic_name
+  kms_master_key_id = aws_kms_key.logs_cmk.arn
+  tags              = local.common_tags
 }
 
 resource "aws_sns_topic_policy" "operations_alerts" {

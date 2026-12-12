@@ -74,6 +74,29 @@ resource "aws_wafv2_web_acl" "frontend" {
     }
   }
 
+  rule {
+    name     = "AWSManagedAnonymousIpList"
+    priority = 40
+
+    # Medir coincidencias antes de bloquear VPN, proxies o redes compartidas.
+    override_action {
+      count {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesAnonymousIpList"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${var.project_name}-${local.env}-waf-anonymous-ip"
+      sampled_requests_enabled   = true
+    }
+  }
+
   visibility_config {
     cloudwatch_metrics_enabled = true
     metric_name                = "${var.project_name}-${local.env}-frontend-waf"

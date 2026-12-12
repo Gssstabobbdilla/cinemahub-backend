@@ -38,6 +38,7 @@ jobs:
         with:
           directory: iac
           framework: terraform
+          var_file: ${{ steps.dev_vars.outputs.path }}
           compact: true
           quiet: false
           soft_fail: false
@@ -49,15 +50,15 @@ jobs:
         env:
           CHECKOV_OUTCOME: ${{ steps.scan_iac.outcome }}
         run: |
+          echo "## Revisión de infraestructura con Checkov" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$CHECKOV_OUTCOME" == "success" ]]; then
-            echo "## Revisión de infraestructura con Checkov" >> "$GITHUB_STEP_SUMMARY"
             echo "Checkov terminó la revisión de Terraform sin hallazgos que hagan fallar el análisis." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ -s results.junit.xml ]]; then
+            echo "La revisión falló. Consulta la salida de **Scan IaC** y el informe JUnit XML en **Artifacts** para revisar los resultados." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Revisión de infraestructura con Checkov" >> "$GITHUB_STEP_SUMMARY"
             echo "Checkov encontró configuraciones que requieren revisión. Consulta la salida del paso **Analizar infraestructura como código** y descarga el informe JUnit XML en **Artefactos** para ver cada hallazgo, recurso, archivo y guía." >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "El informe JUnit XML conserva cada resultado como un caso individual e incluye los detalles del hallazgo." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar informe JUnit XML
         if: always()

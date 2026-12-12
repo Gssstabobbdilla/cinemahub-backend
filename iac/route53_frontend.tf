@@ -1,9 +1,16 @@
 variable "frontend_domain_name" {
-  description = "Dominio propio del frontend; vacio mientras no se compre/configure un dominio"
+  description = "Dominio del frontend con una zona pública en Route 53 para validar el certificado ACM"
   type        = string
   default     = ""
+  nullable    = false
+
+  validation {
+    condition     = !strcontains(var.frontend_domain_name, "*") && (var.environment != "dev" || trimspace(var.frontend_domain_name) != "")
+    error_message = "El dominio debe ser concreto y sin comodines. El entorno dev requiere configurar el dominio."
+  }
 }
 
+# Se conserva count para mantener las direcciones [0] del state.
 data "aws_route53_zone" "frontend" {
   count        = var.frontend_domain_name == "" ? 0 : 1
   name         = "${var.frontend_domain_name}."

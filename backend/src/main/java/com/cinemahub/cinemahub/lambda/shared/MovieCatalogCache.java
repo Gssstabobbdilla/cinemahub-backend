@@ -4,7 +4,6 @@ import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.JedisPooled;
 
-/** Best-effort Redis cache for the public movie catalog. PostgreSQL remains the source of truth. */
 public final class MovieCatalogCache {
   private static final int TTL_SECONDS = 30;
   private static volatile JedisPooled client;

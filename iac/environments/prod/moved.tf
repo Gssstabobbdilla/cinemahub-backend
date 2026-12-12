@@ -703,4 +703,3 @@ moved {
   from = aws_vpc_endpoint.sqs
   to   = module.cinemahub.aws_vpc_endpoint.sqs
 }
-

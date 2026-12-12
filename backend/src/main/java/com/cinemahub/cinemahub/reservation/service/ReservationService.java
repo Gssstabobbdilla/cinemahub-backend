@@ -148,10 +148,6 @@ public class ReservationService {
                 reservation.getUser().getId(),
                 "Reserva confirmada",
                 "Tu reserva #%d fue confirmada. ¡Disfruta la función!".formatted(reservation.getId()));
-        System.out.printf("Notificación de reserva confirmada enviada al usuario %s%n",
-                reservation.getUser().getEmail());
-        System.out.println("-------------------------------------------------------");
-        System.out.printf(notificationService.findByUser(reservation.getUser().getId()).toString());
 
         return reservation;
     }
