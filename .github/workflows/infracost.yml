@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - development
+      - main
     paths:
       - "iac/**"
       - ".github/workflows/infracost.yml"
   pull_request:
     branches:
       - development
+      - main
     paths:
       - "iac/**"
       - ".github/workflows/infracost.yml"
@@ -17,7 +19,7 @@ on:
 
 jobs:
   pull-request-cost-diff:
-    name: Estimate cost change
+    name: Estimate ${{ github.base_ref == 'main' && 'prod' || 'dev' }} cost change
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.fork == false
@@ -29,6 +31,7 @@ jobs:
     env:
       INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      IAC_ENVIRONMENT: ${{ github.base_ref == 'main' && 'prod' || 'dev' }}
 
     steps:
       - name: Verificar token de Infracost
@@ -50,20 +53,38 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           path: head
 
+      - name: Prepare Terraform variables for Infracost
+        run: |
+          for checkout in base head; do
+            environment_path="$checkout/iac/environments/${IAC_ENVIRONMENT}"
+            if [ -f "$environment_path/terraform.tfvars.example" ]; then
+              cp "$environment_path/terraform.tfvars.example" "$environment_path/terraform.tfvars"
+            fi
+          done
+
       - name: Compare Terraform costs
-        run: infracost-ci diff --base-path base/iac --head-path head/iac
+        run: |
+          base_path="base/iac/environments/${IAC_ENVIRONMENT}"
+          head_path="head/iac/environments/${IAC_ENVIRONMENT}"
+          if [ -f "$base_path/terraform.tfvars.example" ] && [ -f "$head_path/terraform.tfvars.example" ]; then
+            infracost-ci diff --base-path "$base_path" --head-path "$head_path"
+          else
+            echo "No existe la configuración completa de ${IAC_ENVIRONMENT} en ambos lados del PR; se omitió el diff inicial."
+            echo "El baseline del entorno se actualizará después de integrar los archivos." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   baseline:
-    name: Refresh development cost baseline
+    name: Refresh ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }} cost baseline
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      github.ref == 'refs/heads/development'
+      (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     container: ghcr.io/infracost/ci:2
     permissions:
       contents: read
     env:
       INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+      IAC_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
 
     steps:
       - name: Verificar token de Infracost
@@ -76,5 +97,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Scan development infrastructure
-        run: infracost-ci scan --path ./iac
+      - name: Prepare Terraform variables for Infracost
+        run: |
+          environment_path="./iac/environments/${IAC_ENVIRONMENT}"
+          cp "$environment_path/terraform.tfvars.example" "$environment_path/terraform.tfvars"
+
+      - name: Scan infrastructure cost baseline
+        run: infracost-ci scan --path "./iac/environments/${IAC_ENVIRONMENT}"
