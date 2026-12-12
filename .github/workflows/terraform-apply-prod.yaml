@@ -1,0 +1,114 @@
+name: Terraform Apply - Prod
+
+run-name: Terraform Apply - Prod by ${{ github.actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_apply:
+        description: "Selecciona APPLY para desplegar CinemaHub en PROD"
+        required: true
+        type: choice
+        options:
+          - NO
+          - APPLY
+        default: NO
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-prod
+  cancel-in-progress: false
+
+jobs:
+  terraform-apply:
+    name: Terraform Apply - Prod
+    if: github.ref == 'refs/heads/main' && inputs.confirm_apply == 'APPLY'
+    runs-on: ubuntu-latest
+    environment: prod
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./iac/environments/prod
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+      TF_VAR_environment: prod
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Build Java Lambda package
+        working-directory: ./backend
+        run: |
+          for attempt in 1 2 3; do
+            if bash ./mvnw -B -Paws-lambda -DskipTests clean package; then
+              exit 0
+            fi
+            echo "Maven build failed on attempt ${attempt}/3; retrying in 10 seconds..."
+            sleep 10
+          done
+          exit 1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.16.5"
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: CinemaHub-Prod-Apply-${{ github.run_id }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive ../..
+
+      - name: Initialize Terraform backend
+        run: |
+          terraform init \
+            -input=false \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="key=lab09/prod/terraform.tfstate" \
+            -backend-config="region=${AWS_REGION}" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+
+      - name: Validate Terraform configuration
+        run: terraform validate -no-color
+
+      - name: Generate deployment plan
+        run: |
+          terraform plan \
+            -input=false \
+            -no-color \
+            -lock-timeout=5m \
+            -var-file=terraform.tfvars.example \
+            -out=tfplan
+
+      - name: Apply deployment plan
+        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
+
+      - name: Show Terraform outputs
+        run: terraform output

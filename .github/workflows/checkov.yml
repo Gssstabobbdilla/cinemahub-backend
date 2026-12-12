@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - development
+      - main
     paths:
       - "iac/**"
       - ".github/workflows/checkov.yml"
   pull_request:
     branches:
       - development
+      - main
     paths:
       - "iac/**"
       - ".github/workflows/checkov.yml"
