@@ -32,7 +32,15 @@
                 @for (product of availableProducts(); track product.id) {
                   <div class="product-card">
                     @if (product.imageUrl) {
-                      <img [src]="product.imageUrl" [alt]="product.name" class="product-image" />
+                      <img
+                        [src]="product.imageUrl"
+                        [alt]="product.name"
+                        class="product-image"
+                        width="400"
+                        height="400"
+                        loading="lazy"
+                        decoding="async"
+                      />
                     } @else {
                       <div class="product-image placeholder">🍿</div>
                     }

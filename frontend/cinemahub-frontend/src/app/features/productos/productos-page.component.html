@@ -21,7 +21,15 @@
         <div class="product-card">
           <div class="image-container">
             @if (product.imageUrl) {
-              <img [src]="product.imageUrl" [alt]="product.name" class="product-image" />
+              <img
+                [src]="product.imageUrl"
+                [alt]="product.name"
+                class="product-image"
+                width="480"
+                height="360"
+                loading="lazy"
+                decoding="async"
+              />
             } @else {
               <div class="product-image placeholder">🍿</div>
             }

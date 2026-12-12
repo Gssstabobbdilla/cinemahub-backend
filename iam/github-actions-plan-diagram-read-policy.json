@@ -65,6 +65,17 @@
       "Resource": "arn:aws:lambda:us-east-2:829999272931:event-source-mapping:*"
     },
     {
+      "Sid": "TerraformLambdaEventSourceReadForRefresh",
+      "Effect": "Allow",
+      "Action": "lambda:GetEventSourceMapping",
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:us-east-2:829999272931:function:cinemahub-dev-*"
+        }
+      }
+    },
+    {
       "Sid": "TerraformListLambdaEventSourceMappings",
       "Effect": "Allow",
       "Action": "lambda:ListEventSourceMappings",
@@ -111,6 +122,20 @@
         "ses:ListIdentities"
       ],
       "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "TerraformLambdaLogGroupTagsRead",
+      "Effect": "Allow",
+      "Action": "logs:ListTagsForResource",
+      "Resource": [
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/lambda/cinemahub-dev-*",
+        "arn:aws:logs:us-east-2:829999272931:log-group:/aws/lambda/cinemahub-dev-*:*"
+      ],
       "Condition": {
         "StringEquals": {
           "aws:RequestedRegion": "us-east-2"
