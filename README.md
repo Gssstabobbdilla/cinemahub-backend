@@ -8,10 +8,32 @@ Para hacer este trabajo, utilizaremos OIDC como mecanismo de autenticación entr
 
 ## Flujo
 
-- Push a `development`: el workflow existente ejecuta `fmt`, `init`, `validate` y `plan`.
-- `Terraform Apply - Dev`: el usuario selecciona `APPLY`. El job genera un plan con el rol de lectura y luego aplica ese mismo plan con el rol de despliegue.
-- `Terraform Destroy - Dev`: el usuario selecciona `DESTROY`. El job genera un plan de destrucción con el rol de lectura y luego ejecuta ese plan con el rol de despliegue.
-- Ambos workflows solo permiten la rama `development`, usan OIDC, el mismo S3 y el grupo de concurrencia `terraform-dev`.
+- Push a `development`: `Terraform Plan - Dev` empaqueta las Lambdas Java, asume el rol de plan por OIDC y ejecuta `fmt`, `init`, `validate` y `plan`.
+- `Terraform Apply - Dev`: el usuario selecciona `APPLY`. El job asume el rol de despliegue antes de generar el plan y aplica ese mismo archivo en el mismo run.
+- `Terraform Destroy - Dev`: el usuario selecciona `PLAN_ONLY` para ver el plan o `DESTROY` para que el job genere y aplique el plan de destrucción. Ambos modos usan el rol de despliegue.
+- Los tres workflows usan el entorno `dev`, OIDC, el mismo estado en S3 con bloqueo nativo por archivo y el grupo de concurrencia `terraform-dev`. Apply y Destroy exigen seleccionar la rama `development`.
+
+## Revisión estática con Checkov
+
+[Checkov IaC](.github/workflows/checkov.yml) analiza Terraform con los valores de [`dev.tfvars.example`](iac/dev.tfvars.example) que usan los workflows de despliegue. Los hallazgos sin excepción hacen fallar el job. El informe JUnit XML queda disponible en **Artifacts** cuando se genera.
+
+### Excepciones por recurso
+
+- `CKV_AWS_116` pide una DLQ en la función de notificaciones. En este flujo Lambda sondea SQS e invoca la función de forma síncrona. La cola fuente envía los mensajes que agotan sus reintentos a su DLQ mediante `redrive_policy`. El mapeo usa `ReportBatchItemFailures` para reintentar únicamente los mensajes fallidos cuando la función devuelve un resultado parcial. [Terraform de notificaciones](iac/notification_pipeline.tf) · [Invocaciones de Lambda desde SQS](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html)
+- `CKV2_AWS_5` marca el security group del proxy. `aws_db_proxy.cinemahub` referencia ese grupo en `vpc_security_group_ids`. El tipo `aws_db_proxy` queda fuera de las conexiones reconocidas por el check. [Terraform de RDS Proxy](iac/rds_proxy.tf) · [Regla de Checkov](https://github.com/bridgecrewio/checkov/blob/main/checkov/terraform/checks/graph_checks/aws/SGAttachedToResource.yaml)
+
+### Controles pendientes
+
+| Controles de Checkov | Condición para corregirlos |
+| --- | --- |
+| `CKV_AWS_115` · concurrencia reservada, 28 funciones | La cuota regional de Lambda debe permitir reservas y dejar la concurrencia sin reservar que exige AWS. Después se asigna el límite por función según la carga y la capacidad de sus dependencias. |
+| `CKV_AWS_272` · firma de código, 28 funciones | El pipeline requiere una configuración de firma y publicar los paquetes firmados en un bucket privado de artefactos. |
+| `CKV_AWS_18`, `CKV_AWS_86`, `CKV2_AWS_31` · logs de acceso | S3, CloudFront y WAF requieren destinos y configuraciones de entrega de logs. |
+| `CKV_AWS_144`, `CKV_AWS_310` · replicación y failover | Se requiere un bucket en otra región y un origen secundario para CloudFront. |
+| `CKV_AWS_191`, `CKV_AWS_31` · Redis | Cambiar a una clave KMS administrada por el cliente exige reemplazar el grupo. Activar AUTH exige coordinar el cambio con los clientes y la gestión de credenciales. El grupo ya tiene cifrado en reposo y TLS. |
+| `CKV_AWS_117` · red de la Lambda de notificaciones | Mover la función a las subredes privadas requiere validar la conectividad de salida hacia SES y el comportamiento de los reintentos. |
+| `CKV_AWS_374` · georrestricción de CloudFront | Hace falta definir qué países pueden acceder al frontend antes de aplicar restricciones de tráfico. |
+| `CKV2_AWS_62` · eventos del bucket del frontend | Hace falta un evento de negocio y un destino que lo procese. El bucket actual sirve archivos estáticos. |
 
 ## Archivos
 
@@ -124,7 +146,7 @@ git status
 git add iam/
 git commit -m "feat(iam): separate terraform plan and deploy permissions"
 
-git add .github/workflows/terraform-apply.yml .github/workflows/terraform-destroy.yml README-SETUP.md
+git add .github/workflows/terraform-apply.yml .github/workflows/terraform-destroy.yml README.md
 git commit -m "feat(ci): add manual terraform apply and destroy workflows"
 
 git push origin development
@@ -135,6 +157,8 @@ Los archivos de workflow manual deben estar también en la rama predeterminada p
 ## 4. Ejecutar
 
 - Apply: Actions → `Terraform Apply - Dev` → Run workflow → branch `development` → confirmation `APPLY`.
-- Destroy: Actions → `Terraform Destroy - Dev` → Run workflow → branch `development` → confirmation `DESTROY`.
+- Destroy: Actions → `Terraform Destroy - Dev` → Run workflow → branch `development` → `PLAN_ONLY` para revisar o `DESTROY` para ejecutar.
 
-Los pasos muestran el plan en el resumen del workflow y, en el mismo run, aplican inmediatamente el plan guardado. La confirmación manual `APPLY` o `DESTROY` se da al iniciar el workflow. El propio run solo admite la rama `development`.
+El plan aparece en el log del job. Al seleccionar `APPLY` o `DESTROY` al iniciar el workflow, el job genera y aplica su propio plan guardado. Una ejecución posterior con `DESTROY` recalcula el plan mostrado por una ejecución anterior con `PLAN_ONLY`.
+
+En `DESTROY` el job desactiva la protección contra borrado únicamente para la instancia RDS de `dev` identificada en el plan. Si la ejecución falla y la instancia sigue disponible, el job intenta restablecer la protección. En `PLAN_ONLY` la protección sigue activa.
