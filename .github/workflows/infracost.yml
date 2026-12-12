@@ -134,11 +134,29 @@ jobs:
 
           environment_path="./iac/environments/$IAC_ENVIRONMENT"
           cp "$environment_path/terraform.tfvars.example" "$environment_path/terraform.tfvars"
-          "$cli" scan "$environment_path" --currency USD --json > "$install_dir/scan.json"
+          cat > infracost.yml <<YAML
+          version: "0.3"
+          projects:
+            - path: $environment_path
+              name: CinemaHub-$IAC_ENVIRONMENT
+              type: terraform
+          YAML
+          scan="$install_dir/scan.json"
+          if ! "$cli" scan . --currency USD --json > "$scan"; then
+            if jq -e '.projects | type == "array"' "$scan" > /dev/null; then
+              jq -r '[.projects[] | .diagnostics[]? | select(.severity != "warning")][0:10][] |
+                "\(.prefix) \(.location // ""): \(.message | gsub("[\r\n]"; " ") | .[0:400])"' "$scan"
+            fi
+            exit 1
+          fi
+          if ! jq -e '.summary.costed_resources > 0' "$scan" > /dev/null; then
+            echo 'Infracost no devolvió recursos con costo para este entorno.' >&2
+            exit 1
+          fi
           mkdir -p infracost-report
-          "$cli" inspect --file "$install_dir/scan.json" --summary | tee infracost-report/summary.txt
-          "$cli" inspect --file "$install_dir/scan.json" --summary --json > infracost-report/summary.json
-          "$cli" inspect --file "$install_dir/scan.json" --top 10 > infracost-report/top-resources.txt
+          "$cli" inspect --file "$scan" --summary | tee infracost-report/summary.txt
+          "$cli" inspect --file "$scan" --summary --json > infracost-report/summary.json
+          "$cli" inspect --file "$scan" --top 10 > infracost-report/top-resources.txt
 
           {
             printf '## Estimación mensual de CinemaHub (%s)\n\n' "$IAC_ENVIRONMENT"
