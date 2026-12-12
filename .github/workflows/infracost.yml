@@ -106,3 +106,50 @@ jobs:
 
       - name: Analizar infraestructura y actualizar la línea base de costos
         run: infracost-ci scan --path "./iac/environments/${IAC_ENVIRONMENT}"
+
+  cost-report:
+    name: Guardar informe de costos de ${{ github.ref_name == 'main' && 'producción' || 'desarrollo' }}
+    needs: baseline
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+      IAC_ENVIRONMENT: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generar estimación mensual
+        shell: bash
+        run: |
+          install_dir=$(mktemp -d "$RUNNER_TEMP/infracost.XXXXXX")
+          archive="$install_dir/infracost-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location \
+            https://github.com/infracost/cli/releases/download/v2.24.0/infracost-linux-amd64.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' '58324a315882e802f5fd513bda84cac40c82db5004f2dd20dccfc06a5c9ea794' "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$install_dir"
+          cli="$install_dir/infracost"
+
+          environment_path="./iac/environments/$IAC_ENVIRONMENT"
+          cp "$environment_path/terraform.tfvars.example" "$environment_path/terraform.tfvars"
+          "$cli" scan "$environment_path" --currency USD --json > "$install_dir/scan.json"
+          mkdir -p infracost-report
+          "$cli" inspect --file "$install_dir/scan.json" --summary | tee infracost-report/summary.txt
+          "$cli" inspect --file "$install_dir/scan.json" --summary --json > infracost-report/summary.json
+          "$cli" inspect --file "$install_dir/scan.json" --top 10 > infracost-report/top-resources.txt
+
+          {
+            printf '## Estimación mensual de CinemaHub (%s)\n\n' "$IAC_ENVIRONMENT"
+            printf '```text\n'
+            cat infracost-report/summary.txt
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar informe del anexo
+        uses: actions/upload-artifact@v4
+        with:
+          name: infracost-${{ env.IAC_ENVIRONMENT }}
+          path: infracost-report/
+          if-no-files-found: error
