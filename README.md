@@ -149,6 +149,7 @@ Para planificar o destruir se utilizan los workflows separados **Destruir infrae
 
 | Workflow | Cuándo se ejecuta | Qué revisa |
 |---|---|---|
+| [Validar Terraform](.github/workflows/terraform-validate.yml) | Push y pull request a `development` o `main`, si cambia `iac/`; también manualmente | Comprueba el formato e inicializa y valida la configuración de DEV y PROD sin acceder a AWS. |
 | [Checkov](.github/workflows/checkov.yml) | Push y pull request a `development` o `main`, si cambia `iac/`; también manualmente | Configuraciones Terraform en DEV y PROD. Los hallazgos configurados como errores hacen fallar el job; el informe JUnit se guarda como artefacto. |
 | [Infracost](.github/workflows/infracost.yml) | Push y pull request a `development` o `main`, si cambia `iac/`; también manualmente | Diferencia de costos en pull requests y línea base por entorno en cada rama. Requiere el token de Infracost. |
 | Aplicar DEV / PROD | Solo manual; `development` para DEV y `main` para PROD | Compila el paquete Lambda, valida Terraform, genera un plan y lo aplica si la confirmación coincide. |

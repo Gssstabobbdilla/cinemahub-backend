@@ -1,0 +1,76 @@
+# Comprobar formato y validar Terraform para desarrollo y producción.
+
+name: Validar Terraform
+
+on:
+  push:
+    branches:
+      - development
+      - main
+    paths:
+      - "iac/**"
+      - ".github/workflows/terraform-validate.yml"
+  pull_request:
+    branches:
+      - development
+      - main
+    paths:
+      - "iac/**"
+      - ".github/workflows/terraform-validate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  formato:
+    name: Comprobar formato Terraform
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Obtener el código del repositorio
+        uses: actions/checkout@v7
+
+      - name: Configurar Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.16.5"
+          terraform_wrapper: false
+
+      - name: Comprobar formato de todos los archivos Terraform
+        run: terraform fmt -check -recursive iac
+
+  validar:
+    name: Validar configuración de ${{ matrix.entorno }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        entorno:
+          - dev
+          - prod
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./iac/environments/${{ matrix.entorno }}
+
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+
+    steps:
+      - name: Obtener el código del repositorio
+        uses: actions/checkout@v7
+
+      - name: Configurar Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.16.5"
+          terraform_wrapper: false
+
+      - name: Inicializar proveedores sin acceder al backend remoto
+        run: terraform init -backend=false -input=false
+
+      - name: Validar configuración de Terraform
+        run: terraform validate -no-color
