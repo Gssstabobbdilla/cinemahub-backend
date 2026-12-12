@@ -105,17 +105,18 @@ jobs:
 
       - name: Generar el plan de destrucción
         run: |
+          mkdir -p "$RUNNER_TEMP/cinemahub-destroy-logs"
           terraform plan \
             -destroy \
             -input=false \
             -no-color \
             -lock-timeout=5m \
             -var-file=terraform.tfvars.example \
-            -out=tfplan
+            -out=tfplan 2>&1 | tee "$RUNNER_TEMP/cinemahub-destroy-logs/plan.log"
 
       - name: Destruir infraestructura
         if: inputs.confirm_destroy == 'DESTRUIR'
-        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
+        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan 2>&1 | tee "$RUNNER_TEMP/cinemahub-destroy-logs/apply.log"
 
       - name: Informar que solo se generó el plan
         if: inputs.confirm_destroy == 'SOLO_PLAN'
@@ -131,3 +132,12 @@ jobs:
             exit 1
           fi
           echo "El estado de Terraform está vacío."
+
+      - name: Guardar logs de Terraform
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-destroy-${{ inputs.confirm_destroy }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/cinemahub-destroy-logs/
+          if-no-files-found: ignore
+          retention-days: 7
