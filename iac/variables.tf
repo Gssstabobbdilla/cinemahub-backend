@@ -87,7 +87,7 @@ variable "db_engine_version" {
 variable "db_instance_class" {
   description = "Clase de la instancia RDS para el entorno de desarrollo"
   type        = string
-  default     = "db.t3.micro"
+  default     = "db.t3.small"
 }
 
 variable "db_allocated_storage_gb" {
