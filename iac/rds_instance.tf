@@ -48,7 +48,7 @@ resource "aws_db_instance" "cinemahub" {
   engine_version      = var.db_engine_version
   instance_class      = var.db_instance_class
   allocated_storage   = var.db_allocated_storage_gb
-  multi_az            = true
+  multi_az            = var.db_multi_az
   publicly_accessible = var.db_publicly_accessible
 
   db_name                     = var.db_name

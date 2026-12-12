@@ -18,3 +18,6 @@ operations_alert_email = ""
 # En sandbox, SES solo entrega mensajes a identidades verificadas.
 reservation_email_notifications_enabled = true
 payment_simulation_outcome = "APPROVED"
+db_multi_az = false
+db_instance_class = "db.t3.micro"
+elasticache_node_type = "cache.t4g.micro"

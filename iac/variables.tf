@@ -148,3 +148,9 @@ variable "reservation_email_notifications_enabled" {
   default     = false
 }
 
+
+variable "elasticache_node_type" {
+  description = "Tipo de nodo de ElastiCache para Redis"
+  type        = string
+  default     = "cache.t4g.micro"
+}

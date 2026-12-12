@@ -34,7 +34,7 @@ resource "aws_elasticache_replication_group" "cinemahub" {
   description                = "Cache Redis privada de CinemaHub"
   engine                     = "redis"
   engine_version             = "7.1"
-  node_type                  = "cache.t4g.micro"
+  node_type                  = var.elasticache_node_type
   parameter_group_name       = "default.redis7"
   port                       = 6379
   num_cache_clusters         = length(aws_subnet.private)
