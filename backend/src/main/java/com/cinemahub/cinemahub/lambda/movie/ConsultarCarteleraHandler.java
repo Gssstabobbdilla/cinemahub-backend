@@ -5,7 +5,6 @@ import com.cinemahub.cinemahub.lambda.shared.MovieCatalogCache;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.*;
 import java.time.Instant;

@@ -62,7 +62,7 @@ resource "aws_db_instance" "cinemahub" {
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
   storage_encrypted          = true
-  deletion_protection        = false
+  deletion_protection        = local.env == "dev"
   skip_final_snapshot        = true
 
   enabled_cloudwatch_logs_exports       = ["postgresql", "upgrade"]

@@ -196,6 +196,12 @@
       "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
     },
     {
+      "Sid": "TerraformFrontendBucketLifecycleManagement",
+      "Effect": "Allow",
+      "Action": "s3:PutLifecycleConfiguration",
+      "Resource": "arn:aws:s3:::cinemahub-dev-frontend-829999272931"
+    },
+    {
       "Sid": "TerraformCloudWatchAlarms",
       "Effect": "Allow",
       "Action": [
