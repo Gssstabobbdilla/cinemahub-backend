@@ -100,6 +100,7 @@ public class RegistrarReservaHandler implements RequestHandler<Map<String,Object
       throws Exception {
     long userId = findUserId(connection, email);
     Showtime showtime = findShowtime(connection, request.showtimeId());
+    expireOverdueForShowtime(connection, request.showtimeId());
     validateSeatsBelongToShowtimeRoom(connection, showtime.roomId(), request.seatIds());
     validateSeatsAreAvailable(connection, request.showtimeId(), request.seatIds());
 
@@ -194,6 +195,26 @@ public class RegistrarReservaHandler implements RequestHandler<Map<String,Object
       if (seatRoom != roomId) {
         throw new ApiException(400, "Bad Request", "El asiento " + seatId + " no pertenece a la sala de esta función");
       }
+    }
+  }
+
+  private void expireOverdueForShowtime(Connection connection, long showtimeId) throws SQLException {
+    String sql = """
+        WITH expired AS (
+          UPDATE reservations r
+          SET status = 'EXPIRED'
+          WHERE r.status = 'PENDING' AND r.expires_at <= now()
+            AND EXISTS (SELECT 1 FROM reservation_seats rs
+                        WHERE rs.reservation_id = r.id AND rs.showtime_id = ?)
+          RETURNING r.id
+        )
+        DELETE FROM reservation_seats rs USING expired e
+        WHERE rs.reservation_id = e.id
+        """;
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setLong(1, showtimeId);
+      statement.setQueryTimeout(15);
+      statement.executeUpdate();
     }
   }
 

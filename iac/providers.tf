@@ -8,14 +8,9 @@ terraform {
     }
 
     aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.0"
+      source                = "hashicorp/aws"
+      version               = "~> 6.0"
+      configuration_aliases = [aws.us_east_1]
     }
   }
-
-  backend "s3" {}
-}
-
-provider "aws" {
-  region = var.aws_region
 }

@@ -48,7 +48,7 @@ resource "aws_db_instance" "cinemahub" {
   engine_version      = var.db_engine_version
   instance_class      = var.db_instance_class
   allocated_storage   = var.db_allocated_storage_gb
-  multi_az            = true
+  multi_az            = var.db_multi_az
   publicly_accessible = var.db_publicly_accessible
 
   db_name                     = var.db_name
@@ -62,7 +62,7 @@ resource "aws_db_instance" "cinemahub" {
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
   storage_encrypted          = true
-  deletion_protection        = true
+  deletion_protection        = local.env == "dev"
   skip_final_snapshot        = true
 
   enabled_cloudwatch_logs_exports       = ["postgresql", "upgrade"]

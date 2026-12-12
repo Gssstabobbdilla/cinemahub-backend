@@ -1,0 +1,23 @@
+project_name = "cinemahub"
+environment  = "dev"
+vpc_cidr     = "10.0.0.0/16"
+
+public_subnets_cidr = [
+  "10.0.1.0/24",
+  "10.0.2.0/24"
+]
+
+private_subnets_cidr = [
+  "10.0.11.0/24",
+  "10.0.12.0/24"
+]
+
+frontend_domain_name = "cinemahubpe.com"
+operations_alert_email = ""
+
+# En sandbox, SES solo entrega mensajes a identidades verificadas.
+reservation_email_notifications_enabled = true
+payment_simulation_outcome = "APPROVED"
+db_multi_az = false
+db_instance_class = "db.t3.micro"
+elasticache_node_type = "cache.t4g.micro"

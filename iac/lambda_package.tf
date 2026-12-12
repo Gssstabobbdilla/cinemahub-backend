@@ -5,7 +5,7 @@ locals {
 
 data "archive_file" "lambda_empty" {
   type             = "zip"
-  output_path      = "${path.module}/.terraform/lambda-empty-handler.zip"
+  output_path      = "${path.root}/.terraform/lambda-empty-handler.zip"
   output_file_mode = "0666"
 
   source {

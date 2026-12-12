@@ -36,11 +36,19 @@ public class CrearOrdenHandler implements RequestHandler<Map<String,Object>,Map<
       try {
         Long userId = findUserId(connection, email);
         if (userId == null) return rollbackError(connection, 404, "Not Found", "User no encontrado");
-        Long ownerId = reservationOwner(connection, reservationId);
-        if (ownerId == null) return rollbackError(connection, 404, "Not Found",
+        ReservationState reservation = reservationState(connection, reservationId);
+        if (reservation == null) return rollbackError(connection, 404, "Not Found",
             "Reservation no encontrada con id: " + reservationId);
-        if (userId.longValue() != ownerId.longValue() && !isAdmin(claims)) {
+        if (userId.longValue() != reservation.userId() && !isAdmin(claims)) {
           return rollbackError(connection, 403, "Forbidden", "No tienes permisos para crear una orden para esta reserva");
+        }
+        if (!"PENDING".equals(reservation.status())) {
+          return rollbackError(connection, 409, "Conflict", "Solo se puede crear una orden para una reserva PENDING");
+        }
+        if (!reservation.expiresAt().isAfter(OffsetDateTime.now())) {
+          expireReservation(connection, reservationId);
+          connection.commit();
+          return error(409, "Conflict", "La reserva expiró; selecciona nuevamente los asientos");
         }
         if (orderExists(connection, reservationId)) {
           return rollbackError(connection, 409, "Conflict", "Ya existe una orden para esta reserva");
@@ -91,10 +99,24 @@ public class CrearOrdenHandler implements RequestHandler<Map<String,Object>,Map<
     }
   }
 
-  private Long reservationOwner(Connection c, long reservationId) throws SQLException {
-    try (PreparedStatement s = c.prepareStatement("SELECT user_id FROM reservations WHERE id=? FOR UPDATE")) {
+  private ReservationState reservationState(Connection c, long reservationId) throws SQLException {
+    String sql = "SELECT user_id,status,expires_at FROM reservations WHERE id=? FOR UPDATE";
+    try (PreparedStatement s = c.prepareStatement(sql)) {
       s.setLong(1, reservationId); s.setQueryTimeout(10);
-      try (ResultSet r = s.executeQuery()) { return r.next() ? r.getLong("user_id") : null; }
+      try (ResultSet r = s.executeQuery()) {
+        return r.next() ? new ReservationState(r.getLong("user_id"), r.getString("status"),
+            r.getObject("expires_at", OffsetDateTime.class)) : null;
+      }
+    }
+  }
+
+  private void expireReservation(Connection c, long reservationId) throws SQLException {
+    try (PreparedStatement s = c.prepareStatement(
+        "UPDATE reservations SET status='EXPIRED' WHERE id=? AND status='PENDING'")) {
+      s.setLong(1, reservationId); s.executeUpdate();
+    }
+    try (PreparedStatement s = c.prepareStatement("DELETE FROM reservation_seats WHERE reservation_id=?")) {
+      s.setLong(1, reservationId); s.executeUpdate();
     }
   }
 
@@ -168,6 +190,8 @@ public class CrearOrdenHandler implements RequestHandler<Map<String,Object>,Map<
   private void rollback(Connection c) {
     try { c.rollback(); } catch (SQLException ignored) { }
   }
+
+  private record ReservationState(long userId, String status, OffsetDateTime expiresAt) {}
 
   private static Map<String,Object> error(int status, String type, String message) {
     try { return response(status, JSON.writeValueAsString(Map.of("timestamp", Instant.now().toString(),

@@ -54,7 +54,7 @@ resource "aws_cloudfront_distribution" "frontend" {
   comment             = "${var.project_name}-${local.env}-frontend"
   default_root_object = "index.html"
   price_class         = "PriceClass_100"
-  aliases             = [var.frontend_domain_name]
+  aliases             = var.frontend_domain_name == "" ? [] : [var.frontend_domain_name]
   web_acl_id          = aws_wafv2_web_acl.frontend.arn
 
   origin {
@@ -114,9 +114,10 @@ resource "aws_cloudfront_distribution" "frontend" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate_validation.frontend[0].certificate_arn
-    ssl_support_method       = "sni-only"
-    minimum_protocol_version = "TLSv1.2_2021"
+    cloudfront_default_certificate = var.frontend_domain_name == ""
+    acm_certificate_arn            = var.frontend_domain_name == "" ? null : aws_acm_certificate_validation.frontend[0].certificate_arn
+    ssl_support_method             = var.frontend_domain_name == "" ? null : "sni-only"
+    minimum_protocol_version       = var.frontend_domain_name == "" ? null : "TLSv1.2_2021"
   }
 
   tags = merge(local.common_tags, {

@@ -38,6 +38,7 @@ build/
 
 # Terraform saved plans can contain sensitive values and should stay local.
 /iac/tfplan*
+/iac/environments/*/tfplan*
 
 
 .terraform/

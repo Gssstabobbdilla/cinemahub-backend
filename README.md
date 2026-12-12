@@ -15,7 +15,7 @@ Para hacer este trabajo, utilizaremos OIDC como mecanismo de autenticación entr
 
 ## Revisión estática con Checkov
 
-[Checkov IaC](.github/workflows/checkov.yml) analiza Terraform con los valores de [`dev.tfvars.example`](iac/dev.tfvars.example) que usan los workflows de despliegue. Los hallazgos sin excepción hacen fallar el job. El informe JUnit XML queda disponible en **Artifacts** cuando se genera.
+[Checkov IaC](.github/workflows/checkov.yml) analiza Terraform con los valores de [`terraform.tfvars.example` de dev](iac/environments/dev/terraform.tfvars.example) que usan los workflows de ese entorno. Los hallazgos sin excepción hacen fallar el job. El informe JUnit XML queda disponible en **Artifacts** cuando se genera.
 
 ### Excepciones por recurso
 

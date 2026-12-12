@@ -1,23 +1,24 @@
 variable "frontend_domain_name" {
   description = "Dominio del frontend con una zona pública en Route 53 para validar el certificado ACM"
   type        = string
+  default     = ""
   nullable    = false
 
   validation {
-    condition     = trimspace(var.frontend_domain_name) != "" && !strcontains(var.frontend_domain_name, "*")
-    error_message = "frontend_domain_name debe indicar un dominio concreto, sin comodines, para emitir el certificado ACM."
+    condition     = !strcontains(var.frontend_domain_name, "*") && (var.environment != "dev" || trimspace(var.frontend_domain_name) != "")
+    error_message = "El dominio debe ser concreto y sin comodines. El entorno dev requiere configurar el dominio."
   }
 }
 
 # Se conserva count para mantener las direcciones [0] del state.
 data "aws_route53_zone" "frontend" {
-  count        = 1
+  count        = var.frontend_domain_name == "" ? 0 : 1
   name         = "${var.frontend_domain_name}."
   private_zone = false
 }
 
 resource "aws_acm_certificate" "frontend" {
-  count             = 1
+  count             = var.frontend_domain_name == "" ? 0 : 1
   provider          = aws.us_east_1
   domain_name       = var.frontend_domain_name
   validation_method = "DNS"
@@ -32,7 +33,7 @@ resource "aws_acm_certificate" "frontend" {
 }
 
 resource "aws_route53_record" "certificate_validation" {
-  for_each = {
+  for_each = var.frontend_domain_name == "" ? {} : {
     for option in aws_acm_certificate.frontend[0].domain_validation_options :
     option.domain_name => {
       name   = option.resource_record_name
@@ -50,14 +51,14 @@ resource "aws_route53_record" "certificate_validation" {
 }
 
 resource "aws_acm_certificate_validation" "frontend" {
-  count                   = 1
+  count                   = var.frontend_domain_name == "" ? 0 : 1
   provider                = aws.us_east_1
   certificate_arn         = aws_acm_certificate.frontend[count.index].arn
   validation_record_fqdns = [for record in values(aws_route53_record.certificate_validation) : record.fqdn]
 }
 
 resource "aws_route53_record" "frontend_ipv4" {
-  count   = 1
+  count   = var.frontend_domain_name == "" ? 0 : 1
   zone_id = data.aws_route53_zone.frontend[count.index].zone_id
   name    = var.frontend_domain_name
   type    = "A"
@@ -70,7 +71,7 @@ resource "aws_route53_record" "frontend_ipv4" {
 }
 
 resource "aws_route53_record" "frontend_ipv6" {
-  count   = 1
+  count   = var.frontend_domain_name == "" ? 0 : 1
   zone_id = data.aws_route53_zone.frontend[count.index].zone_id
   name    = var.frontend_domain_name
   type    = "AAAA"
@@ -84,5 +85,5 @@ resource "aws_route53_record" "frontend_ipv6" {
 
 output "frontend_route53_name_servers" {
   description = "Nameservers de la zona DNS existente en Route 53"
-  value       = data.aws_route53_zone.frontend[0].name_servers
+  value       = var.frontend_domain_name == "" ? [] : data.aws_route53_zone.frontend[0].name_servers
 }

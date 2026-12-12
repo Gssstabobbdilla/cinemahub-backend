@@ -57,7 +57,7 @@ describe('OrderService', () => {
   });
 
   it('registerPayment hace POST /orders/:id/payments con el body correcto', () => {
-    const request: RegisterPaymentRequest = { paymentMethod: 'CARD', transactionCode: 'TX-1', approved: true };
+    const request: RegisterPaymentRequest = { paymentMethod: 'CARD' };
     const payment: Payment = {
       id: 1,
       orderId: 1,

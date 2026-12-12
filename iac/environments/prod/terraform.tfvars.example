@@ -1,0 +1,25 @@
+project_name = "cinemahub"
+environment  = "prod"
+aws_region   = "us-east-2"
+vpc_cidr     = "10.0.0.0/16"
+
+public_subnets_cidr = [
+  "10.0.1.0/24",
+  "10.0.2.0/24"
+]
+
+private_subnets_cidr = [
+  "10.0.11.0/24",
+  "10.0.12.0/24"
+]
+
+
+frontend_domain_name = ""
+operations_alert_email = ""
+
+
+reservation_email_notifications_enabled = false
+payment_simulation_outcome = "APPROVED"
+db_multi_az = true
+db_instance_class = "db.t3.small"
+elasticache_node_type = "cache.t4g.small"

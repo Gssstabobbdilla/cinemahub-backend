@@ -137,15 +137,23 @@ public class OrderService {
      * otorga 1 punto de membresía por cada sol gastado — si el usuario no tiene
      * membresía, se omite silenciosamente (es autoservicio, no se crea implícita).
      */
+    @org.springframework.beans.factory.annotation.Value("${cinemahub.payment.simulation.outcome:APPROVED}")
+    private String paymentSimulationOutcome;
+
     @Transactional
-    public Payment registerPayment(Long orderId, String paymentMethod, String transactionCode, boolean approved) {
+    public Payment registerPayment(Long orderId, String paymentMethod) {
         Order order = findById(orderId);
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new IllegalStateException("Solo se puede pagar una orden PENDING");
         }
 
+        boolean approved = switch (paymentSimulationOutcome.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "APPROVED" -> true;
+            case "REJECTED" -> false;
+            default -> throw new IllegalStateException("cinemahub.payment.simulation.outcome debe ser APPROVED o REJECTED");
+        };
         Payment payment = new Payment(order, paymentMethod, order.getTotal());
-        payment.setTransactionCode(transactionCode);
+        payment.setTransactionCode("SIM-" + java.util.UUID.randomUUID());
 
         if (approved) {
             payment.setStatus(PaymentStatus.APPROVED);

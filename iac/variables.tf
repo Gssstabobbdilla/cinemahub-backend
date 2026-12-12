@@ -97,7 +97,7 @@ variable "db_allocated_storage_gb" {
 }
 
 variable "lambda_runtime" {
-  description = "Runtime de Node.js para las funciones Lambda sin lógica de negocio"
+  description = "Runtime de las funciones Lambda Node.js que usan este valor configurable"
   type        = string
   default     = "nodejs22.x"
 }
@@ -112,6 +112,17 @@ variable "lambda_timeout" {
   description = "Tiempo máximo de ejecución en segundos para cada función Lambda"
   type        = number
   default     = 15
+}
+
+variable "payment_simulation_outcome" {
+  description = "Resultado de la simulación de pago ejecutada por la Lambda"
+  type        = string
+  default     = "APPROVED"
+
+  validation {
+    condition     = contains(["APPROVED", "REJECTED"], upper(var.payment_simulation_outcome))
+    error_message = "payment_simulation_outcome debe ser APPROVED o REJECTED."
+  }
 }
 
 variable "notification_sender_email" {
@@ -132,8 +143,14 @@ variable "operations_alert_email" {
 }
 
 variable "reservation_email_notifications_enabled" {
-  description = "Activa los correos transaccionales a clientes después de habilitar SES fuera del sandbox"
+  description = "Activa el correo de reserva recibida; requiere SES fuera del sandbox y dominio remitente verificado"
   type        = bool
   default     = false
 }
 
+
+variable "elasticache_node_type" {
+  description = "Tipo de nodo de ElastiCache para Redis"
+  type        = string
+  default     = "cache.t4g.micro"
+}

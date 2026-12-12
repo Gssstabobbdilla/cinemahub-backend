@@ -10,7 +10,11 @@ private_subnets_cidr = [
 
 frontend_domain_name = "cinemahubpe.com"
 
-operations_alert_email = "manuelgotera02@gmail.com"
+# Opcional: configura el correo de alertas solo en el terraform.tfvars local ignorado por Git.
+# SNS requiere que el destinatario confirme la suscripción.
+operations_alert_email = ""
 
-# SES aún está en sandbox; activar cuando AWS apruebe el envío a clientes no verificados.
-reservation_email_notifications_enabled = false
+# Habilita el aviso de reserva en desarrollo. En sandbox, SES solo entrega a direcciones verificadas.
+reservation_email_notifications_enabled = true
+# El resultado lo determina la Lambda, no el cliente.
+payment_simulation_outcome = "APPROVED"

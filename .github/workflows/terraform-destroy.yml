@@ -1,4 +1,4 @@
-﻿name: Terraform Destroy - Dev
+name: Terraform Destroy - Dev
 
 run-name: Terraform Destroy - Dev by ${{ github.actor }}
 
@@ -35,7 +35,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: ./iac
+        working-directory: ./iac/environments/dev
 
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
@@ -86,7 +86,7 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Check Terraform formatting
-        run: terraform fmt -check -recursive .
+        run: terraform fmt -check -recursive ../..
 
       - name: Initialize Terraform backend
         run: |
@@ -108,7 +108,7 @@ jobs:
             -input=false \
             -no-color \
             -lock-timeout=5m \
-            -var-file=dev.tfvars.example \
+            -var-file=terraform.tfvars.example \
             -out=tfplan
 
       - name: Destroy infrastructure
@@ -120,7 +120,7 @@ jobs:
 
           $plan = terraform show -json tfplan | ConvertFrom-Json -Depth 100
           $dbDeletion = $plan.resource_changes | Where-Object {
-            $_.address -eq 'aws_db_instance.cinemahub' -and ($_.change.actions -join ',') -ceq 'delete'
+            $_.address -eq 'module.cinemahub.aws_db_instance.cinemahub' -and ($_.change.actions -join ',') -ceq 'delete'
           }
           $restoreProtection = $false
 

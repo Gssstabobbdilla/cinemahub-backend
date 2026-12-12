@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - development
+      - main
     paths:
       - "iac/**"
       - ".github/workflows/checkov.yml"
   pull_request:
     branches:
       - development
+      - main
     paths:
       - "iac/**"
       - ".github/workflows/checkov.yml"
@@ -32,7 +34,7 @@ jobs:
         id: dev_vars
         run: |
           tfvars=$(mktemp --suffix=.tfvars .checkov-dev.XXXXXX)
-          cp -- iac/dev.tfvars.example "$tfvars"
+          cp -- iac/environments/dev/terraform.tfvars.example "$tfvars"
           echo "path=$tfvars" >> "$GITHUB_OUTPUT"
 
       - name: Scan IaC

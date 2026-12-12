@@ -1,10 +1,10 @@
 resource "aws_lambda_function" "realizar_pago" {
   function_name    = "${var.project_name}-${local.env}-realizar-pago"
   role             = aws_iam_role.lambda_execution.arn
-  handler          = "index.handler"
-  runtime          = var.lambda_runtime
-  filename         = data.archive_file.lambda_empty.output_path
-  source_code_hash = data.archive_file.lambda_empty.output_base64sha256
+  handler          = "com.cinemahub.cinemahub.lambda.order.RealizarPagoHandler::handleRequest"
+  runtime          = "java21"
+  filename         = local.java_lambda_package_path
+  source_code_hash = local.java_lambda_package_hash
   memory_size      = var.lambda_memory_size
   timeout          = var.lambda_timeout
   #  reserved_concurrent_executions = 5
@@ -25,10 +25,11 @@ resource "aws_lambda_function" "realizar_pago" {
   kms_key_arn = aws_kms_key.logs_cmk.arn
   environment {
     variables = {
-      DB_HOST       = aws_db_proxy.cinemahub.endpoint
-      DB_PORT       = tostring(var.db_port)
-      DB_NAME       = var.db_name
-      DB_SECRET_ARN = aws_db_instance.cinemahub.master_user_secret[0].secret_arn
+      DB_HOST                    = aws_db_proxy.cinemahub.endpoint
+      DB_PORT                    = tostring(var.db_port)
+      DB_NAME                    = var.db_name
+      DB_SECRET_ARN              = aws_db_instance.cinemahub.master_user_secret[0].secret_arn
+      PAYMENT_SIMULATION_OUTCOME = upper(var.payment_simulation_outcome)
     }
   }
 
