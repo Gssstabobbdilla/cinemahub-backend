@@ -106,32 +106,20 @@ jobs:
 
       - name: Generar el plan de destrucción de producción
         run: |
-          plan_log="$RUNNER_TEMP/terraform-destroy-plan.log"
-          if ! terraform plan \
+          terraform plan \
             -destroy \
             -input=false \
             -no-color \
             -lock-timeout=5m \
             -var-file=terraform.tfvars.example \
             -var="aws_region=${AWS_REGION}" \
-            -out=tfplan > "$plan_log" 2>&1; then
-            echo "No se pudo generar el plan de destrucción. La salida detallada se mantuvo fuera del log público del workflow."
-            exit 1
-          fi
+            -out=tfplan
           terraform show -json tfplan | jq '{resources_to_destroy: ([.resource_changes[] | select(.change.actions | index("delete"))] | length)}' >> "$GITHUB_STEP_SUMMARY"
           echo "El plan completo y el archivo tfplan no se publicaron como artefactos." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Destruir infraestructura de producción
         if: inputs.confirm_destroy == 'DESTRUIR'
-        run: |
-          apply_log="$RUNNER_TEMP/terraform-destroy-apply.log"
-          if terraform apply -input=false -no-color -lock-timeout=5m tfplan > "$apply_log" 2>&1; then
-            echo "La destrucción de producción terminó correctamente." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Terraform no pudo completar la destrucción. La salida detallada se mantuvo fuera del log público del workflow."
-            exit 1
-          fi
-
+        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
       - name: Informar que solo se generó el plan
         if: inputs.confirm_destroy == 'SOLO_PLAN'
         run: echo "El resumen del plan de destrucción quedó en el job summary. No se modificó AWS."
