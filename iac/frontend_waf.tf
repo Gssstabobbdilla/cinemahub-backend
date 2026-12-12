@@ -1,8 +1,3 @@
-provider "aws" {
-  alias  = "us_east_1"
-  region = "us-east-1"
-}
-
 resource "aws_wafv2_web_acl" "frontend" {
   provider    = aws.us_east_1
   name        = "${var.project_name}-${local.env}-frontend-waf"

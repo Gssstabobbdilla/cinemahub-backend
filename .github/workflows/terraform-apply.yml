@@ -1,4 +1,4 @@
-﻿name: Terraform Apply - Dev
+name: Terraform Apply - Dev
 
 run-name: Terraform Apply - Dev by ${{ github.actor }}
 
@@ -32,7 +32,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: ./iac
+        working-directory: ./iac/environments/dev
 
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
@@ -83,7 +83,7 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Check Terraform formatting
-        run: terraform fmt -check -recursive .
+        run: terraform fmt -check -recursive ../..
 
       - name: Initialize Terraform backend
         run: |
@@ -104,7 +104,7 @@ jobs:
             -input=false \
             -no-color \
             -lock-timeout=5m \
-            -var-file=dev.tfvars.example \
+            -var-file=terraform.tfvars.example \
             -out=tfplan
 
       - name: Apply deployment plan

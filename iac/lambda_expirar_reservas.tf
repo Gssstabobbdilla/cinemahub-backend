@@ -49,14 +49,14 @@ resource "aws_cloudwatch_event_rule" "expirar_reservas" {
 }
 
 resource "aws_cloudwatch_event_target" "expirar_reservas" {
-  rule      = aws_cloudwatch_event_rule.expirar_reservas.name
-  target_id = "expirar-reservas-lambda"
-  arn       = aws_lambda_function.expirar_reservas.arn
+  rule       = aws_cloudwatch_event_rule.expirar_reservas.name
+  target_id  = "expirar-reservas-lambda"
+  arn        = aws_lambda_function.expirar_reservas.arn
   depends_on = [aws_lambda_permission.eventbridge_expirar_reservas]
 
   retry_policy {
     maximum_event_age_in_seconds = 3600
-    maximum_retry_attempts        = 2
+    maximum_retry_attempts       = 2
   }
 }
 

@@ -143,7 +143,7 @@ variable "operations_alert_email" {
 }
 
 variable "reservation_email_notifications_enabled" {
-  description = "Activa los correos transaccionales a clientes después de habilitar SES fuera del sandbox"
+  description = "Activa el correo de reserva recibida; requiere SES fuera del sandbox y dominio remitente verificado"
   type        = bool
   default     = false
 }
