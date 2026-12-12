@@ -114,3 +114,63 @@ jobs:
 
       - name: Mostrar resultados de Terraform
         run: terraform output
+
+      - name: Leer configuración del frontend de producción
+        id: frontend
+        run: |
+          bucket=$(terraform output -raw frontend_bucket_name)
+          domain=$(terraform output -raw frontend_cloudfront_domain)
+          user_pool=$(terraform output -raw cognito_user_pool_id)
+          user_pool_client=$(terraform output -raw cognito_user_pool_client_id)
+          {
+            printf 'bucket=%s\n' "$bucket"
+            printf 'domain=%s\n' "$domain"
+            printf 'user_pool=%s\n' "$user_pool"
+            printf 'user_pool_client=%s\n' "$user_pool_client"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/cinemahub-frontend/package-lock.json
+
+      - name: Compilar Angular para producción
+        working-directory: ./frontend/cinemahub-frontend
+        env:
+          COGNITO_POOL_ID: ${{ steps.frontend.outputs.user_pool }}
+          COGNITO_CLIENT_ID: ${{ steps.frontend.outputs.user_pool_client }}
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          const { COGNITO_POOL_ID, COGNITO_CLIENT_ID } = process.env;
+          if (!COGNITO_POOL_ID || !COGNITO_CLIENT_ID) {
+            throw new Error('Los outputs de Terraform deben incluir ambos identificadores de Cognito.');
+          }
+          writeFileSync('src/environments/environment.ts', 'export const environment = ' + JSON.stringify({
+            production: true,
+            apiUrl: '/api',
+            cognitoUserPoolId: COGNITO_POOL_ID,
+            cognitoUserPoolClientId: COGNITO_CLIENT_ID,
+          }, null, 2) + ';\n');
+          JS
+          npm ci
+          npm run build -- --configuration production --output-path dist/cinemahub-prod
+
+      - name: Publicar el frontend en S3 de producción
+        working-directory: ./frontend/cinemahub-frontend
+        env:
+          FRONTEND_BUCKET: ${{ steps.frontend.outputs.bucket }}
+          FRONTEND_DOMAIN: ${{ steps.frontend.outputs.domain }}
+        run: |
+          if [[ -z "$FRONTEND_BUCKET" || -z "$FRONTEND_DOMAIN" ]]; then
+            echo 'Faltan los outputs de S3 y CloudFront de producción.' >&2
+            exit 1
+          fi
+          build=dist/cinemahub-prod/browser
+          test -s "$build/index.html"
+          aws s3 sync "$build" "s3://$FRONTEND_BUCKET/" --exclude index.html --only-show-errors
+          aws s3 cp "$build/index.html" "s3://$FRONTEND_BUCKET/index.html" \
+            --content-type text/html --cache-control 'no-cache' --only-show-errors
+          printf 'Frontend de prod: https://%s\n' "$FRONTEND_DOMAIN" >> "$GITHUB_STEP_SUMMARY"
