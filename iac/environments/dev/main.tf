@@ -47,6 +47,7 @@ module "cinemahub" {
   db_engine_version                       = var.db_engine_version
   db_instance_class                       = var.db_instance_class
   db_allocated_storage_gb                 = var.db_allocated_storage_gb
+  elasticache_node_type                   = var.elasticache_node_type
   lambda_runtime                          = var.lambda_runtime
   lambda_memory_size                      = var.lambda_memory_size
   lambda_timeout                          = var.lambda_timeout
