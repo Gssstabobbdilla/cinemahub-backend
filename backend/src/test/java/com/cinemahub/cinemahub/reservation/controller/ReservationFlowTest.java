@@ -36,7 +36,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import com.cinemahub.cinemahub.security.jwt.JwtService;
 
 @AutoConfigureMockMvc(addFilters = false)
 
