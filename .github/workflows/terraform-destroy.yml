@@ -1,18 +1,20 @@
-name: Terraform Destroy - Dev
+# revisar o destruir manualmente la infraestructura de desarrollo.
 
-run-name: Terraform Destroy - Dev by ${{ github.actor }}
+name: Destruir infraestructura - Desarrollo
+
+run-name: Destruir infraestructura - Desarrollo por ${{ github.actor }}
 
 on:
   workflow_dispatch:
     inputs:
       confirm_destroy:
-        description: "PLAN_ONLY revisa el plan; DESTROY elimina la infraestructura"
+        description: "NO omite el trabajo; SOLO_PLAN revisa el plan; DESTRUIR elimina la infraestructura"
         required: true
         type: choice
         options:
           - NO
-          - PLAN_ONLY
-          - DESTROY
+          - SOLO_PLAN
+          - DESTRUIR
         default: NO
 
 permissions:
@@ -25,10 +27,10 @@ concurrency:
 
 jobs:
   terraform-destroy:
-    name: Terraform Destroy - Dev
+    name: Destruir infraestructura - Desarrollo
     if: >-
       github.ref == 'refs/heads/development' &&
-      (inputs.confirm_destroy == 'DESTROY' || inputs.confirm_destroy == 'PLAN_ONLY')
+      (inputs.confirm_destroy == 'DESTRUIR' || inputs.confirm_destroy == 'SOLO_PLAN')
     runs-on: ubuntu-latest
     environment: dev
 
@@ -46,10 +48,10 @@ jobs:
       TF_INPUT: "false"
 
     steps:
-      - name: Checkout repository
+      - name: Obtener el código del repositorio
         uses: actions/checkout@v7
 
-      - name: Setup Java 21
+      - name: Configurar Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -57,38 +59,38 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Build Java Lambda package
+      - name: Construir el paquete Java de Lambda
         working-directory: ./backend
         run: |
           for attempt in 1 2 3; do
             if bash ./mvnw -B -Paws-lambda -DskipTests clean package; then
               exit 0
             fi
-            echo "Maven build failed on attempt ${attempt}/3; retrying in 10 seconds..."
+            echo "Falló la compilación Maven en el intento ${attempt}/3; se reintentará en 10 segundos..."
             sleep 10
           done
           exit 1
 
-      - name: Setup Terraform
+      - name: Configurar Terraform
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.16.5"
           terraform_wrapper: false
 
-      - name: Configure AWS credentials using OIDC
+      - name: Configurar credenciales de AWS mediante OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: CinemaHub-Destroy-${{ github.run_id }}
 
-      - name: Verify AWS identity
+      - name: Verificar la identidad de AWS
         run: aws sts get-caller-identity
 
-      - name: Check Terraform formatting
+      - name: Verificar el formato de Terraform
         run: terraform fmt -check -recursive ../..
 
-      - name: Initialize Terraform backend
+      - name: Inicializar el backend de Terraform
         run: |
           terraform init \
             -input=false \
@@ -98,10 +100,10 @@ jobs:
             -backend-config="encrypt=true" \
             -backend-config="use_lockfile=true"
 
-      - name: Validate Terraform configuration
+      - name: Validar la configuración de Terraform
         run: terraform validate -no-color
 
-      - name: Generate destruction plan
+      - name: Generar el plan de destrucción
         run: |
           terraform plan \
             -destroy \
@@ -111,21 +113,21 @@ jobs:
             -var-file=terraform.tfvars.example \
             -out=tfplan
 
-      - name: Destroy infrastructure
-        if: inputs.confirm_destroy == 'DESTROY'
+      - name: Destruir infraestructura
+        if: inputs.confirm_destroy == 'DESTRUIR'
         run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
 
-      - name: Report plan-only completion
-        if: inputs.confirm_destroy == 'PLAN_ONLY'
-        run: echo "Destroy plan completed. No AWS resources were changed."
+      - name: Informar que solo se generó el plan
+        if: inputs.confirm_destroy == 'SOLO_PLAN'
+        run: echo "El plan de destrucción terminó. No se modificaron recursos de AWS."
 
-      - name: Verify Terraform state is empty
-        if: inputs.confirm_destroy == 'DESTROY'
+      - name: Verificar que el estado de Terraform esté vacío
+        if: inputs.confirm_destroy == 'DESTRUIR'
         run: |
           remaining_resources="$(terraform state list)"
           if [[ -n "$remaining_resources" ]]; then
-            echo "Terraform state still contains resources after destroy:"
+            echo "El estado de Terraform todavía contiene recursos después de la destrucción:"
             echo "$remaining_resources"
             exit 1
           fi
-          echo "Terraform state is empty."
+          echo "El estado de Terraform está vacío."

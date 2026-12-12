@@ -1,4 +1,4 @@
-name: Terraform Dev
+name: Terraform - Desarrollo
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   terraform:
-    name: Terraform - Dev
+    name: Terraform - Desarrollo
     runs-on: ubuntu-latest
     environment: dev
 
@@ -33,10 +33,10 @@ jobs:
       TF_INPUT: "false"
 
     steps:
-      - name: Checkout repository
+      - name: Obtener el código del repositorio
         uses: actions/checkout@v7
 
-      - name: Setup Java 21
+      - name: Configurar Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -44,38 +44,38 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Build Java Lambda package
+      - name: Construir el paquete Java de Lambda
         working-directory: ./backend
         run: |
           for attempt in 1 2 3; do
             if bash ./mvnw -B -Paws-lambda -DskipTests clean package; then
               exit 0
             fi
-            echo "Maven build failed on attempt ${attempt}/3; retrying in 10 seconds..."
+            echo "Falló la compilación Maven en el intento ${attempt}/3; se reintentará en 10 segundos..."
             sleep 10
           done
           exit 1
 
-      - name: Setup Terraform
+      - name: Configurar Terraform
         uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.16.5"
           terraform_wrapper: false
 
-      - name: Configure AWS credentials using OIDC
+      - name: Configurar credenciales de AWS mediante OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: CinemaHub-Terraform-Dev-${{ github.run_id }}
 
-      - name: Verify AWS identity
+      - name: Verificar la identidad de AWS
         run: aws sts get-caller-identity
 
-      - name: Check Terraform formatting
+      - name: Verificar el formato de Terraform
         run: terraform fmt -check -recursive ../..
 
-      - name: Initialize Terraform backend
+      - name: Inicializar el backend de Terraform
         run: |
           terraform init \
             -input=false \
@@ -85,10 +85,10 @@ jobs:
             -backend-config="encrypt=true" \
             -backend-config="use_lockfile=true"
 
-      - name: Validate Terraform configuration
+      - name: Validar la configuración de Terraform
         run: terraform validate -no-color
 
-      - name: Generate Terraform plan
+      - name: Generar el plan de Terraform
         run: |
           terraform plan \
             -input=false \

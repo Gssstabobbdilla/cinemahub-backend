@@ -1,3 +1,5 @@
+# estimar costos de Terraform y comparar los cambios del entorno correspondiente.
+
 name: Infracost
 
 on:
@@ -19,7 +21,7 @@ on:
 
 jobs:
   pull-request-cost-diff:
-    name: Estimate ${{ github.base_ref == 'main' && 'prod' || 'dev' }} cost change
+    name: Estimar el cambio de costo de ${{ github.base_ref == 'main' && 'producción' || 'desarrollo' }}
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.fork == false
@@ -41,19 +43,19 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout pull request base
+      - name: Obtener la versión base de la solicitud de cambios
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
 
-      - name: Checkout pull request head
+      - name: Obtener la versión propuesta en la solicitud de cambios
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: head
 
-      - name: Prepare Terraform variables for Infracost
+      - name: Preparar variables de Terraform para Infracost
         run: |
           for checkout in base head; do
             environment_path="$checkout/iac/environments/${IAC_ENVIRONMENT}"
@@ -62,19 +64,19 @@ jobs:
             fi
           done
 
-      - name: Compare Terraform costs
+      - name: Comparar costos de Terraform
         run: |
           base_path="base/iac/environments/${IAC_ENVIRONMENT}"
           head_path="head/iac/environments/${IAC_ENVIRONMENT}"
           if [ -f "$base_path/terraform.tfvars.example" ] && [ -f "$head_path/terraform.tfvars.example" ]; then
             infracost-ci diff --base-path "$base_path" --head-path "$head_path"
           else
-            echo "No existe la configuración completa de ${IAC_ENVIRONMENT} en ambos lados del PR; se omitió el diff inicial."
-            echo "El baseline del entorno se actualizará después de integrar los archivos." >> "$GITHUB_STEP_SUMMARY"
+            echo "No existe la configuración completa de ${IAC_ENVIRONMENT} en ambos lados de la solicitud de cambios; se omitió la comparación inicial."
+            echo "La línea base del entorno se actualizará después de integrar los archivos." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   baseline:
-    name: Refresh ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }} cost baseline
+    name: Actualizar línea base de costos de ${{ github.ref == 'refs/heads/main' && 'producción' || 'desarrollo' }}
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       (github.ref == 'refs/heads/development' || github.ref == 'refs/heads/main')
@@ -94,13 +96,13 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout repository
+      - name: Obtener el código del repositorio
         uses: actions/checkout@v7
 
-      - name: Prepare Terraform variables for Infracost
+      - name: Preparar variables de Terraform para Infracost
         run: |
           environment_path="./iac/environments/${IAC_ENVIRONMENT}"
           cp "$environment_path/terraform.tfvars.example" "$environment_path/terraform.tfvars"
 
-      - name: Scan infrastructure cost baseline
+      - name: Analizar infraestructura y actualizar la línea base de costos
         run: infracost-ci scan --path "./iac/environments/${IAC_ENVIRONMENT}"
