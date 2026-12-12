@@ -113,7 +113,65 @@ jobs:
 
       - name: Destroy infrastructure
         if: inputs.confirm_destroy == 'DESTROY'
-        run: terraform apply -input=false -no-color -lock-timeout=5m tfplan
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $plan = terraform show -json tfplan | ConvertFrom-Json -Depth 100
+          $dbDeletion = $plan.resource_changes | Where-Object {
+            $_.address -eq 'aws_db_instance.cinemahub' -and ($_.change.actions -join ',') -ceq 'delete'
+          }
+          $restoreProtection = $false
+
+          try {
+            if ($dbDeletion) {
+              $instance = $dbDeletion.change.before
+              if ($instance.tags.Environment -cne 'dev' -or
+                  $instance.identifier -cne "$($instance.tags.Project)-dev-postgres" -or
+                  -not $instance.resource_id) {
+                throw 'El RDS del plan no corresponde a la instancia de dev esperada.'
+              }
+
+              $live = aws rds describe-db-instances --db-instance-identifier $instance.identifier `
+                --query 'DBInstances[0].{Id:DbiResourceId,Protection:DeletionProtection}' --output json |
+                ConvertFrom-Json
+              if ($live.Id -cne $instance.resource_id -or $live.Protection -isnot [bool]) {
+                throw 'La instancia RDS actual no coincide con la del plan.'
+              }
+
+              if ($live.Protection) {
+                $restoreProtection = $true
+                $protection = aws rds modify-db-instance --db-instance-identifier $instance.identifier `
+                  --no-deletion-protection --no-apply-immediately `
+                  --query 'DBInstance.DeletionProtection' --output json | ConvertFrom-Json
+                if ($protection -isnot [bool] -or $protection) {
+                  throw 'AWS no confirmó que la protección contra borrado quedara desactivada.'
+                }
+              }
+            }
+
+            terraform apply -input=false -no-color -lock-timeout=5m tfplan
+            $restoreProtection = $false
+          } finally {
+            if ($restoreProtection) {
+              try {
+                $remaining = aws rds describe-db-instances --filters "Name=dbi-resource-id,Values=$($instance.resource_id)" `
+                  --query 'DBInstances[0].{Id:DbiResourceId,Status:DBInstanceStatus}' --output json |
+                  ConvertFrom-Json
+                if ($remaining.Id -ceq $instance.resource_id -and $remaining.Status -and $remaining.Status -ne 'deleting') {
+                  $protection = aws rds modify-db-instance --db-instance-identifier $instance.identifier `
+                    --deletion-protection --no-apply-immediately `
+                    --query 'DBInstance.DeletionProtection' --output json | ConvertFrom-Json
+                  if ($protection -isnot [bool] -or -not $protection) {
+                    throw 'AWS no confirmó que se restableciera la protección.'
+                  }
+                }
+              } catch {
+                Write-Output '::warning::No se pudo restablecer la protección del RDS de dev. Revísala en AWS.'
+              }
+            }
+          }
 
       - name: Report plan-only completion
         if: inputs.confirm_destroy == 'PLAN_ONLY'
