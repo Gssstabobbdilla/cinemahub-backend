@@ -1,139 +1,77 @@
-# CinemaHub — sistema de reservas de cine en AWS (Terraform)
+# CinemaHub — sistema de reservas de cine en AWS
 
-Aplicación web para consultar la cartelera y reservar entradas de cine. El proyecto integra un frontend Angular, un backend Java y una infraestructura declarada con Terraform para los entornos **DEV y PROD**.
+CinemaHub es una aplicación web para consultar películas y funciones, revisar la disponibilidad de butacas, reservar asientos y gestionar órdenes de compra. El proyecto combina un backend Java con una capa serverless desplegable en AWS, y una interfaz Angular.
 
-- **Clientes** consultan películas, funciones y disponibilidad de asientos.
-- **Usuarios** inician sesión, reservan asientos, consultan sus reservas y crean órdenes con productos.
-- **Administradores** gestionan la información de cines, salas, funciones, películas, productos, promociones y usuarios.
-- Las reservas mantienen los asientos ocupados durante **10 minutos**. Un proceso programado expira las reservas vencidas y libera los asientos.
-- El pago se **simula desde el backend** con un resultado aprobado o rechazado. No se integra una pasarela de pagos real.
+- **Clientes** consultan la cartelera, las funciones y la disponibilidad de asientos.
+- **Usuarios autenticados** gestionan reservas, órdenes, productos y pagos simulados.
+- **Administradores** administran el catálogo de cines, salas, funciones, películas, productos, promociones y usuarios.
+- Las reservas retienen temporalmente los asientos durante **10 minutos**. Un proceso programado revisa las reservas vencidas y libera los asientos.
+- El pago se **simula desde el backend** con resultado aprobado o rechazado. El proyecto no integra una pasarela ni procesa tarjetas reales.
 
-La arquitectura se despliega y administra con **GitHub Actions y Terraform**. Los escenarios de 10 000–12 000 usuarios concurrentes y hasta cerca de 40 000 en un pico extraordinario son supuestos de diseño del informe; no son resultados de capacidad medidos.
+El informe plantea escenarios de demanda de 10 000–12 000 usuarios concurrentes y hasta cerca de 40 000 en una situación extraordinaria.  Las cifras de estimación y sus límites están en [docs/costos.md](docs/costos.md).
 
-```mermaid
-flowchart LR
-    U[Cliente] -->|HTTPS| R53[Route 53 si se configura dominio]
-    R53 --> CF[CloudFront]
-    WAF[WAF] -. protege .-> CF
-    CF --> S3[S3 privado: frontend]
-    CF -->|/api| API[API Gateway HTTP API]
-    API -->|rutas protegidas| COG[Cognito JWT]
-    API --> L[Funciones Lambda de negocio]
+## Arquitectura actual
 
-    subgraph VPC[ VPC 10.0.0.0/16 - dos zonas ]
-      NATa[NAT Gateway AZ-a]
-      NATb[NAT Gateway AZ-b]
-      NATa --> IGW[Internet Gateway]
-      NATb --> IGW
-      L --> RP[RDS Proxy]
-      RP --> DB[(RDS PostgreSQL primario)]
-      RP --> REDIS[ElastiCache Redis]
-      SQSep[Endpoint SQS]
-      SMep[Endpoint Secrets Manager]
-      COGep[Endpoint Cognito IDP]
-      L -. mensajes .-> SQSep
-      L -. identidad .-> COGep
-      L -. credenciales .-> SMep
-    end
-
-    SQSep --> Q[SQS]
-    SMep --> SM[Secrets Manager]
-    COGep --> COG
-    Q --> NL[Lambda de notificaciones]
-    Q -. reintentos agotados .-> DLQ[DLQ]
-    NL --> SES[SES]
-    SES --> MAIL[Correo al cliente]
-    EV[EventBridge cada minuto] --> EX[Lambda de expiración]
-    EX --> RP
-    L -. métricas y logs .-> CW[CloudWatch]
-    NL -. métricas y logs .-> CW
-    CW --> SNS[SNS: alertas operativas]
-    DB -. respaldo .-> BK[AWS Backup]
-    KMS[KMS] -. cifrado .-> DB
-    PAY[Pago simulado en backend] -. no hay pasarela externa .-> L
-```
+![Diagrama](docs/diagrama_infra.png)
 
 ## Cómo funciona
 
 | # | Paso |
 |---|------|
-| 1 | El cliente ingresa por HTTPS mediante el dominio configurado en **Route 53** (opcional en PROD). **CloudFront** sirve el frontend desde un bucket **S3 privado**; el **WAF** protege la distribución. |
-| 2 | El frontend consulta la cartelera y las funciones. Para las rutas protegidas, el usuario inicia sesión con **Cognito** y envía su JWT. |
-| 3 | CloudFront reenvía `/api/*` a **API Gateway HTTP API**. Las rutas se configuran como públicas o protegidas con el autorizador JWT de Cognito. |
-| 4 | API Gateway invoca las **funciones Lambda Java** asociadas a cada ruta. La configuración cubre cartelera, funciones, asientos, reservas, órdenes, productos y operaciones administrativas. |
-| 5 | Las funciones leen y escriben datos en **RDS PostgreSQL** a través de **RDS Proxy**. **ElastiCache Redis** proporciona la caché configurada para el catálogo. |
-| 6 | Al reservar, los asientos se mantienen por 10 minutos. **EventBridge** invoca cada minuto la función de expiración, que marca vencidas las reservas pendientes y libera sus asientos. |
-| 7 | La función de pago genera un resultado de prueba (`APPROVED` o `REJECTED`) desde la configuración del servidor. No se envían datos de tarjeta a un proveedor externo. |
-| 8 | Cuando el correo está habilitado, la reserva se envía a **SQS** y una Lambda de notificaciones la procesa mediante **SES**. Los mensajes que superan sus reintentos van a la DLQ. |
-| – | **CloudWatch** concentra logs y alarmas; **SNS** distribuye alertas operativas. **Secrets Manager**, **KMS** y **AWS Backup** participan en la gestión de credenciales, cifrado y respaldos. |
+| 1 | El cliente abre el frontend estático servido por **CloudFront** desde un bucket **S3 privado**. El **WAF** protege la distribución. |
+| 2 | La interfaz utiliza **Cognito** para registrar e iniciar sesión; el token JWT acompaña las solicitudes a las rutas protegidas. |
+| 3 | CloudFront enruta las solicitudes `/api/*` a **API Gateway HTTP API**. Las rutas públicas y protegidas se configuran por separado; las rutas privadas requieren JWT de Cognito. |
+| 4 | API Gateway invoca funciones **Lambda Java 21**. Los handlers implementados atienden operaciones de cartelera, funciones, reservas, órdenes y productos según las rutas configuradas en Terraform. |
+| 5 | Las funciones acceden a **PostgreSQL en RDS mediante RDS Proxy**. **ElastiCache Redis** se usa como caché del catálogo. |
+| 6 | Al crear una reserva se bloquean los asientos por 10 minutos. **EventBridge** invoca cada minuto la función de expiración para marcar reservas vencidas y liberar sus asientos. El flujo también comprueba vencimientos antes de permitir pasos posteriores. |
+| 7 | El pago de la orden se registra con una respuesta simulada por el backend; el resultado no proviene de un proveedor externo. |
+| 8 | Cuando las notificaciones por correo están habilitadas, la reserva creada se envía a **SQS** y la función de notificaciones entrega el mensaje con **SES**. La notificación interna de pago aprobado se almacena en la aplicación. |
+| – | **CloudWatch** conserva logs y alarmas operativas; **SNS** puede distribuir avisos de operación. **KMS** cifra los datos configurados y **AWS Backup** conserva copias de RDS. |
 
-Las funciones se conectan a recursos privados en una VPC con subredes en dos zonas de disponibilidad. La configuración crea NAT Gateways y endpoints privados para SQS, Cognito y Secrets Manager. El frontend de S3 solo recibe lecturas desde CloudFront.
-
-## Estructura
+## Estructura del repositorio
 
 ```text
 backend/                         Aplicación Spring Boot y handlers Java para Lambda
-frontend/cinemahub-frontend/     Aplicación Angular
-iac/                             Módulo Terraform compartido
-  environments/dev/              Raíz Terraform de desarrollo
-  environments/prod/             Raíz Terraform de producción
-docs/                            Costos y auditoría de arquitectura
-.github/workflows/               Plan, apply, destroy, Checkov e Infracost
-iam/                             Políticas IAM para los workflows de Terraform
-API_CONTRACT.md                  Rutas, entradas, respuestas y estado de integración
-docker-compose.yml               PostgreSQL para desarrollo local
+frontend/cinemahub-frontend/     Aplicación web Angular
+  src/                           Componentes, páginas, servicios y configuración por entorno
+iac/                             Módulo Terraform compartido y recursos de CinemaHub
+  environments/dev/              Raíz Terraform y variables de desarrollo
+  environments/prod/             Raíz Terraform y variables de producción
+docs/                            Documentación de arquitectura y estimación de costos
+iam/                             Políticas IAM usadas por los workflows de infraestructura
+.github/workflows/               Flujos de Checkov, Infracost, apply y destroy
+API_CONTRACT.md                  Rutas, payloads y estado conocido de integración
+docker-compose.yml               PostgreSQL local para desarrollo
 ```
 
-| | DEV | PROD |
-|---|---|---|
-| Región | `us-east-2` | `us-east-2` |
-| VPC | `10.0.0.0/16` | `10.0.0.0/16` en una VPC independiente |
-| Subredes | 2 públicas y 2 privadas en 2 zonas | 2 públicas y 2 privadas en 2 zonas |
-| NAT Gateways | 2 | 2 |
-| RDS PostgreSQL | `db.t3.micro`, Single-AZ | `db.t3.small`, Multi-AZ |
-| ElastiCache Redis | 2 nodos `cache.t4g.micro` | 2 nodos `cache.t4g.small` |
-| Correo de reservas | Activado en el ejemplo | Desactivado en el ejemplo |
-| Dominio personalizado | `cinemahubpe.com` en el ejemplo | Vacío en el ejemplo |
-| Resultado de pago simulado | `APPROVED` | `APPROVED` |
-| Backup RDS | Diario, retención de 14 días | Diario, retención de 14 días |
+## Entornos
 
-Los valores de la tabla corresponden a `terraform.tfvars.example`. Un `terraform.tfvars` local puede cambiar estos valores y no se publica en el repositorio.
+Los dos entornos se ejecutan en `us-east-2` y tienen dos subredes públicas y dos privadas distribuidas en dos zonas. Cada entorno define dos NAT Gateways, tres endpoints de interfaz (SQS, Cognito IDP y Secrets Manager), RDS, RDS Proxy, dos nodos Redis, WAF y recursos de monitoreo.
+
+| Configuración | DEV | PROD |
+|---|---|---|
+| Rama usada por el workflow de despliegue | `development` | `main` |
+| PostgreSQL | `db.t3.micro`, Single-AZ | `db.t3.small`, Multi-AZ |
+| Redis | 2 × `cache.t4g.micro` | 2 × `cache.t4g.small` |
+| Dominio personalizado en variables de ejemplo | `cinemahubpe.com` | Sin dominio personalizado |
+| Correo de reservas en variables de ejemplo | Habilitado | Deshabilitado |
+| Resultado inicial del pago simulado | `APPROVED` | `APPROVED` |
+| Retención configurada para copias de RDS | 14 días | 14 días |
+
+La tabla refleja los archivos versionados `terraform.tfvars.example`; los `terraform.tfvars` locales, si existen, pueden tener otros valores. PROD tiene mayor capacidad de instancia y Multi-AZ para PostgreSQL, pero esto no acredita por sí solo los escenarios de concurrencia del informe. Consulta el [detalle de costos](docs/costos.md); el subtotal publicado allí es parcial, no el total de la factura.
 
 ## Requisitos
 
-- [Terraform](https://developer.hashicorp.com/terraform/install) **1.16.5**, la versión usada por los workflows.
-- [AWS CLI v2](https://aws.amazon.com/cli/) y permisos AWS para operar los entornos.
-- GitHub Actions configurado con las variables `AWS_REGION`, `TF_STATE_BUCKET` y el ARN del rol OIDC requerido por el workflow.
-- Java 21 y Maven Wrapper para construir el backend y el paquete de Lambda.
-- Node.js y npm para desarrollar y compilar el frontend.
-- Docker Compose para ejecutar PostgreSQL localmente.
-- El secreto `INFRACOST_CLI_AUTHENTICATION_TOKEN` para los cálculos automáticos de Infracost.
+- [Java 21](https://adoptium.net/) y Maven Wrapper (`backend/mvnw` o `backend/mvnw.cmd`).
+- [Node.js y npm](https://nodejs.org/) para instalar dependencias, ejecutar y compilar el frontend.
+- [Docker Compose](https://docs.docker.com/compose/) para la base de datos local.
+- [Terraform](https://developer.hashicorp.com/terraform/install) 1.16.5 para coincidir con los workflows.
+- [AWS CLI v2](https://aws.amazon.com/cli/) y credenciales AWS para operar Terraform localmente.
+- Para despliegues de GitHub Actions: variables `AWS_REGION`, `TF_STATE_BUCKET`, `AWS_DEPLOY_ROLE_ARN` y el entorno GitHub correspondiente (`dev` o `prod`). El costo automatizado también requiere el secreto `INFRACOST_CLI_AUTHENTICATION_TOKEN`.
 
-## Despliegue (GitHub Actions)
+## Desarrollo local
 
-El flujo de integración continua analiza los cambios de infraestructura. El plan de DEV también se genera al hacer push a `development`. Los despliegues se ejecutan desde **Actions**, con una confirmación manual y autenticación OIDC; no se almacenan claves AWS permanentes en el repositorio.
-
-1. **DEV:** abre la rama `development` y ejecuta `Aplicar Terraform - Desarrollo`; selecciona `APLICAR`.
-2. **PROD:** abre la rama `main` y ejecuta `Aplicar Terraform - Producción`; selecciona `APLICAR`.
-3. Revisa el resumen, la identidad AWS y las salidas del job.
-
-Cada apply compila el paquete Java para Lambda, verifica formato y configuración Terraform, inicia el backend S3, genera el plan y aplica ese mismo plan. Los workflows usan los valores versionados de `terraform.tfvars.example`.
-
-Variables requeridas en GitHub Actions:
-
-| Variable | Uso |
-|---|---|
-| `AWS_REGION` | Región principal (`us-east-2`) |
-| `TF_STATE_BUCKET` | Bucket existente para los estados remotos |
-| `AWS_ROLE_ARN` | Rol OIDC usado por el plan automático de DEV |
-| `AWS_DEPLOY_ROLE_ARN` | Rol OIDC usado por apply y destroy manuales |
-| `INFRACOST_CLI_AUTHENTICATION_TOKEN` | Secreto necesario para Infracost |
-
-Los workflows de apply y destroy requieren los entornos GitHub `dev` y `prod` configurados con las variables correspondientes. El rol OIDC y sus políticas deben existir antes de ejecutar el pipeline; sus políticas de referencia están en `iam/`.
-
-### Desarrollo local
-
-Desde la raíz, inicia PostgreSQL y carga el esquema y los datos de demostración. La aplicación no ejecuta `schema.sql` automáticamente:
+En una terminal, desde la raíz del repositorio, inicia PostgreSQL:
 
 ```powershell
 docker compose up -d postgres
@@ -143,12 +81,14 @@ docker cp backend\src\main\resources\data.sql cinema_postgres:/tmp/data.sql
 docker compose exec -T postgres psql -U cinema_user -d cinema_db -f /tmp/data.sql
 ```
 
-En otra terminal, inicia el backend:
+En otra terminal, ejecuta Spring Boot:
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
+
+El backend local usa `http://localhost:8080`. Las credenciales del contenedor y el secreto JWT definidos en los archivos de desarrollo son **solo para uso local**; no deben reutilizarse en AWS ni en un despliegue real.
 
 En una tercera terminal, inicia Angular:
 
@@ -158,111 +98,65 @@ npm ci
 npm start
 ```
 
-La interfaz local usa `http://localhost:4200` y el backend `http://localhost:8080`. Los archivos locales contienen credenciales y valores de demostración: no reutilizarlos en AWS ni en producción. Los identificadores Cognito de la configuración Angular local están vacíos; para probar ese flujo hay que configurarlos.
+La interfaz queda disponible en `http://localhost:4200` y la configuración de desarrollo apunta a `http://localhost:8080/api`. Los identificadores locales de User Pool y App Client de Cognito están vacíos en el entorno Angular; para probar autenticación con Cognito hay que configurarlos. El flujo local de Spring y el flujo JWT de Cognito utilizado en AWS no deben suponerse integrados sin esa configuración.
 
-### Probar
-
-Pruebas unitarias y compilación:
-
-```powershell
-cd backend
-.\mvnw.cmd test
-
-cd ..\frontend\cinemahub-frontend
-npm test
-npm run build
-```
-
-Construcción del artefacto Java que Terraform publica en Lambda:
+Para compilar el paquete Java usado por Terraform:
 
 ```powershell
 cd backend
 .\mvnw.cmd -B -Paws-lambda -DskipTests clean package
 ```
 
-El [contrato API](API_CONTRACT.md) detalla operaciones, autenticación requerida y estado de integración. Las pruebas unitarias no sustituyen pruebas de carga para los escenarios de concurrencia del informe.
+## Pruebas y compilación
 
-## Destruir
+Backend:
 
-La eliminación también se realiza desde GitHub Actions con workflows separados para cada entorno:
+```powershell
+cd backend
+.\mvnw.cmd test
+```
 
-- DEV: `Destruir infraestructura - Desarrollo`, desde `development`.
-- PROD: `Destruir infraestructura - Producción`, desde `main`.
+Frontend:
 
-Selecciona `SOLO_PLAN` para generar un resumen sin modificar AWS o `DESTRUIR` para aplicar el plan de destrucción. PROD usa `SOLO_PLAN` como opción inicial. Revisa cuidadosamente el entorno y el plan antes de confirmar la eliminación.
+```powershell
+cd frontend\cinemahub-frontend
+npm test
+npm run build
+```
 
-El estado remoto de Terraform permanece en el bucket S3 después del destroy. Los recursos externos al estado y los datos retenidos fuera de los recursos destruidos pueden seguir generando cargos.
+Las pruebas locales verifican el código del backend/frontend. No sustituyen pruebas de carga ni validan disponibilidad, tiempos de respuesta o capacidad para los escenarios de demanda del informe.
 
-## Costos
+## Infraestructura con Terraform
 
-La estimación detallada está en [docs/costos.md](docs/costos.md). El subtotal cuantificado de red, WAF, alarmas y KMS es **127,40 USD por entorno al mes** con 730 horas de operación. Es una base parcial: no incluye RDS, RDS Proxy, ElastiCache, respaldos ni consumo variable, por lo que no debe leerse como costo mensual total.
+Cada entorno tiene su propia raíz y clave de estado en S3. Los workflows usan bloqueo nativo con `use_lockfile = true`.
 
-Los dos entornos comparten el mismo subtotal de componentes de red y seguridad; PROD aumenta la clase de RDS y Redis y habilita Multi-AZ para RDS. Los costos reales dependen del tiempo aprovisionado, almacenamiento, tráfico, logs y solicitudes medidos.
+| Entorno | Directorio | Clave de estado |
+|---|---|---|
+| DEV | `iac/environments/dev/` | `lab09/dev/terraform.tfstate` |
+| PROD | `iac/environments/prod/` | `lab09/prod/terraform.tfstate` |
 
-## Cambios y decisiones respecto al diagrama
+Los despliegues recomendados se ejecutan manualmente desde **GitHub Actions**:
 
-- **Pago:** el diagrama conserva el rótulo “pasarela pago”, pero el alcance acordado es una simulación ejecutada desde el backend. No hay integración con una pasarela ni cobro real.
-- **RDS Multi-AZ:** el diagrama muestra instancia primaria y standby. En Terraform, DEV es Single-AZ; PROD es Multi-AZ. La réplica standby corresponde a PROD.
-- **Redis:** Terraform define Redis OSS con dos nodos y failover Multi-AZ en ambos entornos.
-- **Correo:** el flujo SQS → Lambda → SES existe en la infraestructura. El ejemplo de DEV lo habilita y el de PROD lo deja deshabilitado; SES también puede estar limitado por sandbox.
-- **Endpoints:** Terraform crea endpoints de interfaz para SQS, Cognito IDP y Secrets Manager. Si el diagrama muestra solo SQS y Secrets Manager, falta dibujar el endpoint de Cognito para que coincida.
-- **Dominio:** DEV configura un dominio personalizado; PROD usa el dominio predeterminado de CloudFront en el ejemplo. La zona de Route 53 debe existir previamente.
-- **Capacidad:** las cifras de usuarios del informe son escenarios de dimensionamiento. Sin pruebas de carga no se deben presentar como capacidad validada.
+1. Para DEV, selecciona la rama `development` y ejecuta **Aplicar Terraform - Desarrollo** con `APLICAR`.
+2. Para PROD, selecciona la rama `main` y ejecuta **Aplicar Terraform - Producción** con `APLICAR`.
+3. Revisa la identidad de AWS, el plan y las salidas de Terraform en el job.
 
-## Estado del proyecto
+Los workflows generan un plan guardado y aplican ese mismo plan en la ejecución. Autentican con AWS mediante OIDC y no guardan claves de acceso permanentes en GitHub. Requieren que las variables de Actions y los roles/permisos IAM estén configurados previamente.
 
-| Parte | Estado actual |
-|---|---|
-| Aplicación | Backend Spring Boot, frontend Angular y handlers Java para operaciones integradas con Lambda. |
-| Reservas | Retención de asientos por 10 minutos y expiración programada cada minuto en el flujo AWS. |
-| Pago | Simulado en backend con resultado configurable; no usa proveedor de pagos externo. |
-| Notificaciones | Pipeline SQS/SES configurado para avisos de reserva; habilitado en DEV y desactivado en PROD por defecto. |
-| Infraestructura | Terraform con raíces independientes `iac/environments/dev` y `iac/environments/prod`. |
-| CI/CD | Plan automático de DEV al hacer push a `development`; apply y destroy manuales por entorno con GitHub Actions. |
-| Seguridad de IaC | Checkov analiza Terraform en cambios hacia `development` y `main`; Infracost estima costos de ambos entornos. |
-| Capacidad | Los escenarios de concurrencia del informe están pendientes de validación mediante pruebas de carga. |
+Para planificar o destruir se utilizan los workflows separados **Destruir infraestructura - Desarrollo** y **Destruir infraestructura - Producción**. `SOLO_PLAN` genera el resumen sin cambiar recursos; `DESTRUIR` ejecuta la eliminación. PROD está limitado a `main`; revisa el plan y el entorno antes de ejecutar cualquier destrucción. La destrucción de recursos no equivale a cancelar cargos de elementos ajenos al estado Terraform o datos retenidos fuera de él.
 
-La configuración de rutas en Terraform y la existencia de handlers en el repositorio no significan que cada operación esté desplegada o validada. Consulta [API_CONTRACT.md](API_CONTRACT.md) para distinguir implementado, integrado y pendiente.
+## Revisiones automatizadas
 
-## Seguridad
+| Workflow | Cuándo se ejecuta | Qué revisa |
+|---|---|---|
+| [Checkov](.github/workflows/checkov.yml) | Push y pull request a `development` o `main`, si cambia `iac/`; también manualmente | Configuraciones Terraform en DEV y PROD. Los hallazgos configurados como errores hacen fallar el job; el informe JUnit se guarda como artefacto. |
+| [Infracost](.github/workflows/infracost.yml) | Push y pull request a `development` o `main`, si cambia `iac/`; también manualmente | Diferencia de costos en pull requests y línea base por entorno en cada rama. Requiere el token de Infracost. |
+| Aplicar DEV / PROD | Solo manual; `development` para DEV y `main` para PROD | Compila el paquete Lambda, valida Terraform, genera un plan y lo aplica si la confirmación coincide. |
+| Destruir DEV / PROD | Solo manual; cada workflow está limitado a su rama/entorno | Muestra plan o elimina la infraestructura con la confirmación explícita `DESTRUIR`. |
 
-El acceso público del frontend pasa por CloudFront y el bucket S3 permanece privado. Las rutas protegidas de API Gateway validan JWT de Cognito; las funciones acceden a PostgreSQL a través de RDS Proxy y los secretos de base de datos se administran con Secrets Manager. Terraform configura cifrado con KMS, grupos de seguridad para conexiones privadas, backups de RDS y logs/alarms de CloudWatch.
 
-GitHub Actions obtiene credenciales temporales mediante OIDC. Los roles IAM deben limitarse al repositorio, rama y entorno que correspondan. Los valores locales, tokens, contraseñas y archivos `terraform.tfvars` no deben versionarse.
+## Documentación relacionada
 
-## Automatización con GitHub Actions
-
-| Workflow | Disparador | Qué hace | Requiere AWS |
-|---|---|---|---|
-| `deploy.yml` — Terraform Desarrollo | Push a `development` | Construye el paquete Java y ejecuta formato, init, validate y plan de DEV. No aplica cambios. | Sí, rol OIDC de plan y bucket remoto |
-| `terraform-apply.yml` — Aplicar Desarrollo | Manual desde `development`, confirmación `APLICAR` | Genera y aplica el plan de DEV. | Sí, rol de despliegue |
-| `terraform-apply-prod.yaml` — Aplicar Producción | Manual desde `main`, confirmación `APLICAR` | Genera y aplica el plan de PROD. | Sí, rol de despliegue |
-| `terraform-destroy.yml` — Destruir Desarrollo | Manual desde `development` | `SOLO_PLAN` resume el plan; `DESTRUIR` elimina DEV. | Sí, rol de despliegue |
-| `terraform-destroy-prod.yml` — Destruir Producción | Manual desde `main` | `SOLO_PLAN` resume el plan; `DESTRUIR` elimina PROD. | Sí, rol de despliegue |
-| `checkov.yml` — Checkov | Push/PR a `development` o `main` cuando cambia `iac/`; también manual | Analiza Terraform y publica resultado JUnit como artefacto. | No |
-| `infracost.yml` — Infracost | Push/PR a `development` o `main` cuando cambia `iac/`; también manual | Compara costos en PR y actualiza la línea base del entorno correspondiente. | No; requiere token de Infracost |
-
-La ejecución en ramas de desarrollo y producción se mantiene separada. Los grupos de concurrencia `terraform-dev` y `terraform-prod` evitan que dos ejecuciones modifiquen el mismo estado al mismo tiempo.
-
-## Estado remoto de Terraform (S3)
-
-Cada entorno usa el bucket indicado por `TF_STATE_BUCKET` y una clave independiente:
-
-| Entorno | Clave en el bucket |
-|---|---|
-| DEV | `lab09/dev/terraform.tfstate` |
-| PROD | `lab09/prod/terraform.tfstate` |
-
-Los workflows inicializan el backend con cifrado y bloqueo nativo de Terraform en S3 (`use_lockfile = true`). El bucket debe crearse y protegerse antes de ejecutar apply o destroy; no lo crea el módulo de cada entorno.
-
-## Autenticación de GitHub Actions con AWS (OIDC)
-
-GitHub Actions solicita credenciales temporales de AWS con OIDC. No se guardan access keys permanentes en GitHub. El repositorio contiene políticas de referencia bajo `iam/`; los roles, su política de confianza OIDC y el bucket remoto tienen que estar creados en la cuenta y sus ARN/configuración deben registrarse como variables de Actions.
-
-- El workflow de plan de DEV usa `AWS_ROLE_ARN`.
-- Apply y destroy de DEV y PROD usan `AWS_DEPLOY_ROLE_ARN` y los entornos GitHub `dev`/`prod`.
-- `AWS_REGION` debe ser `us-east-2` y `TF_STATE_BUCKET` debe apuntar al bucket que contiene ambos estados.
-- Infracost utiliza el secreto `INFRACOST_CLI_AUTHENTICATION_TOKEN`.
-- Checkov y la validación estática no asumen un rol AWS.
-
-Si una ejecución falla al asumir el rol, revisa el `sub` OIDC autorizado en la política de confianza, la rama elegida, el entorno GitHub y los permisos IAM requeridos por el workflow.
+- [Contrato de la API](API_CONTRACT.md)
+- [Auditoría de correspondencia entre diagrama e infraestructura](docs/auditoria-diagrama-arquitectura.md)
+- [Estimación de costos](docs/costos.md)
