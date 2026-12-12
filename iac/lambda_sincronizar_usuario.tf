@@ -1,4 +1,6 @@
 resource "aws_lambda_function" "sincronizar_usuario" {
+  code_signing_config_arn = local.dev_code_signing_arn
+
   function_name    = "${var.project_name}-${local.env}-sincronizar-usuario"
   role             = aws_iam_role.lambda_execution.arn
   handler          = "com.cinemahub.cinemahub.lambda.auth.SincronizarUsuarioHandler::handleRequest"

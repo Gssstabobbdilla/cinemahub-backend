@@ -15,6 +15,8 @@ locals {
 }
 
 resource "aws_lambda_function" "admin_catalog" {
+  code_signing_config_arn = local.dev_code_signing_arn
+
   for_each = local.admin_lambda_handlers
 
   function_name    = "${var.project_name}-${local.env}-admin-${each.key}"

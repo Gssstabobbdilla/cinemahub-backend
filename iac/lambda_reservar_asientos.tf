@@ -1,4 +1,6 @@
 resource "aws_lambda_function" "reservar_asientos" {
+  code_signing_config_arn = local.dev_code_signing_arn
+
   function_name    = "${var.project_name}-${local.env}-reservar-asientos"
   role             = aws_iam_role.lambda_execution.arn
   handler          = "index.handler"
@@ -8,7 +10,6 @@ resource "aws_lambda_function" "reservar_asientos" {
   memory_size      = var.lambda_memory_size
   timeout          = var.lambda_timeout
   #  reserved_concurrent_executions = 5
-  #  code_signing_config_arn   = aws_lambda_code_signing_config.this.arn
 
   tracing_config {
     mode = "Active"

@@ -163,7 +163,8 @@
         "lambda:RemovePermission",
         "lambda:GetPolicy",
         "lambda:ListVersionsByFunction",
-        "lambda:GetFunctionCodeSigningConfig"
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:PutFunctionCodeSigningConfig"
       ],
       "Resource": "arn:aws:lambda:us-east-2:829999272931:function:cinemahub-dev-*"
     },
